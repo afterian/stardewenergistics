@@ -74,6 +74,7 @@ internal static class Scenarios
         new("keep-stock", "Advanced Crafting Rack keeps an item in stock overnight", FeatureScenarios.KeepInStock, ThrowawayOnly: true),
         new("mp-progression", "Multiplayer: each player earns their own tiers from the networks they own; old farm-wide tiers are shared out once", MultiplayerScenarios.Progression),
         new("mp-disks", "Multiplayer: a disk crafted bigger by a farmhand gets its new limits on the host; full racks are marked for farmhands", MultiplayerScenarios.Disks),
+        new("mp-craft", "Multiplayer: an online farmhand's Terminal crafting checkout and autocraft copy, host side", MultiplayerScenarios.Craft),
         new("save", "Save data and the game's own save format keep everything", Save),
         new("quest", "Maru's journal letter, tier letters teach recipes, journal goals tick", Quest.Run, ThrowawayOnly: true),
         new("playthrough", "The whole mod from day one to the journal's last page, as a player", Playthrough.Run, ThrowawayOnly: true),

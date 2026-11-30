@@ -116,4 +116,56 @@ internal static class MultiplayerScenarios
         c.Check("room again: mark cleared", !rack.modData.ContainsKey(Ids.Data.RackFull));
         yield break;
     }
+
+    /// <summary>
+    /// Terminal crafting for online farmhands, host side: the checkout gets only ingredients of the player's recipes,
+    /// crafting uses them up, closing puts the rest back; the autocraft copy shows the stock and plans on it.
+    /// </summary>
+    public static IEnumerable<object?> Craft(SelfTestContext c)
+    {
+        const string Wood = "(O)388", Stone = "(O)390", Parsnip = "(O)24";
+        c.BuildBasicNetwork();
+        c.InsertDisk(c.T(1, 0), c.NewDisk(Ids.IronDisk));
+        var storage = c.StorageAt(c.T(3, 0));
+        c.Require("network storage found", storage != null);
+        storage!.Put(ItemRegistry.Create(Wood, 60));
+        storage.Put(ItemRegistry.Create(Stone, 40));
+        storage.Put(ItemRegistry.Create(Parsnip, 5));
+        bool knewChest = c.Player.craftingRecipes.ContainsKey("Chest");
+        if (!knewChest)
+            c.Player.craftingRecipes.Add("Chest", 0);
+        try
+        {
+            c.Step("checkout: only my recipes' ingredients leave storage");
+            var inv = c.S.CraftNet.FillCheckout(storage, c.Player, "selftest|0|0");
+            c.CheckEqual("checkout has the Wood", 60, inv.CountId(Wood));
+            c.CheckEqual("no Wood left in storage meanwhile", 0L, SelfTestContext.Stored(c.StorageAt(c.T(3, 0)), Wood));
+            c.CheckEqual("Parsnips aren't an ingredient: they stay in storage", 5L, SelfTestContext.Stored(c.StorageAt(c.T(3, 0)), Parsnip));
+
+            c.Step("crafting a Chest uses the checkout; closing puts the rest back");
+            var chest = new CraftingRecipe("Chest", false);
+            c.Require("Chest recipe can be made from the checkout", chest.doesFarmerHaveIngredientsInInventory(inv));
+            chest.consumeIngredients(new List<StardewValley.Inventories.IInventory> { inv });
+            c.CheckEqual("the Chest used 50 Wood", 10, inv.CountId(Wood));
+            var left = c.S.CraftNet.EmptyCheckoutInto(c.StorageAt(c.T(3, 0))!, c.Player.UniqueMultiplayerID);
+            c.CheckEqual("everything fit back", 0, left.Count);
+            c.CheckEqual("the rest of the Wood is back in storage", 10L, SelfTestContext.Stored(c.StorageAt(c.T(3, 0)), Wood));
+            c.CheckEqual("the Stone is back too", 40L, SelfTestContext.Stored(c.StorageAt(c.T(3, 0)), Stone));
+            c.CheckEqual("checkout is empty", 0, inv.Count(i => i != null));
+
+            c.Step("autocraft copy for a farmhand");
+            var n = c.Nets.NetworkAt(c.T(0, 0))!;
+            var snap = c.S.CraftNet.SnapshotOf(c.Nets, n);
+            var stock = Multiplayer.CraftNet.StockOf(snap);
+            c.CheckEqual("copy shows the Stone", 40L, stock.Count(new ItemKey(Stone, 0)));
+            c.Check("copy has the jobs and rules fields", snap.Error == null);
+        }
+        finally
+        {
+            if (!knewChest)
+                c.Player.craftingRecipes.Remove("Chest");
+            c.S.CraftNet.EmptyCheckoutInto(c.StorageAt(c.T(3, 0))!, c.Player.UniqueMultiplayerID);
+        }
+        yield break;
+    }
 }

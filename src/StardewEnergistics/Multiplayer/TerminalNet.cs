@@ -247,7 +247,7 @@ internal sealed class TerminalNet
             this.y = y;
         }
 
-        public bool CanCraft => false;
+        public bool CanCraft => true; // through the host's crafting checkout (CraftNet)
 
         private Request Req(string itemId = "", int quality = 0, int count = 0) =>
             new() { Location = location, X = x, Y = y, ItemId = itemId, Quality = quality, Count = count };

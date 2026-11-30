@@ -1,0 +1,433 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using StardewEnergistics.Core.Crafting;
+using StardewEnergistics.Core.Persistence;
+using StardewEnergistics.Core.Storage;
+using StardewEnergistics.Crafting;
+using StardewEnergistics.Networks;
+using StardewEnergistics.Power;
+using StardewEnergistics.Storage;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+using StardewValley;
+using StardewValley.Inventories;
+
+namespace StardewEnergistics.Multiplayer;
+
+/// <summary>
+/// Crafting and autocraft at a Terminal for online farmhands (docs/multiplayer-plan.md §6.2, §6.3). The host stays in
+/// charge of storage:
+/// <list type="bullet">
+/// <item><b>Crafting checkout:</b> the host moves the ingredients of the farmhand's known recipes from storage into a
+/// global inventory of that player's (the game syncs it, like a Junimo Chest). The farmhand's crafting page uses it;
+/// when the page closes the host puts back what's left. The host also puts it back if the farmhand leaves, before the
+/// night's save, and after a load (a crash).</item>
+/// <item><b>Autocraft:</b> the farmhand gets a copy of storage, jobs and keep-in-stock rules, plans on the copy, and
+/// asks the host to start, cancel or set a rule. The host re-plans on real storage when it starts a job.</item>
+/// </list>
+/// </summary>
+internal sealed class CraftNet
+{
+    private const string OpenType = "CraftOpen", ReadyType = "CraftReady", CloseType = "CraftClose";
+    private const string SnapType = "AutoSnap", SnapReplyType = "AutoSnapReply";
+    private const string StartType = "AutoStart", CancelType = "AutoCancel", StockType = "AutoStock", DoneType = "AutoDone";
+
+    /// <summary>Stacks a checkout may hold, so the game's sync of it stays small.</summary>
+    public const int MaxCheckoutStacks = 300;
+
+    /// <summary>Ticks the host waits after a close before putting items back, so the farmhand's last crafts have synced.</summary>
+    private const int ReturnDelayTicks = 30;
+
+    /// <summary>Prefix of the checkout global inventories (one per player).</summary>
+    public const string CheckoutPrefix = Ids.Prefix + "Craft_";
+
+    private readonly IModHelper helper;
+    private readonly IMonitor monitor;
+    private readonly NetworkManager networks;
+    private readonly DiskStore disks;
+    private readonly PowerService power;
+    private readonly CraftingService crafting;
+    private readonly string modId;
+
+    private int nextRequest;
+    private readonly Dictionary<int, Action<object>> pending = new();
+    private readonly Dictionary<long, int> returnsDue = new();
+
+    public CraftNet(IModHelper helper, IMonitor monitor, NetworkManager networks, DiskStore disks, PowerService power, CraftingService crafting, string modId)
+    {
+        this.helper = helper;
+        this.monitor = monitor;
+        this.networks = networks;
+        this.disks = disks;
+        this.power = power;
+        this.crafting = crafting;
+        this.modId = modId;
+    }
+
+    public sealed class Request
+    {
+        public int Id { get; set; }
+        public string Location { get; set; } = "";
+        public int X { get; set; }
+        public int Y { get; set; }
+        public string ItemId { get; set; } = "";
+        public int Quality { get; set; }
+        public int Count { get; set; }
+        public int JobId { get; set; }
+    }
+
+    public sealed class Reply
+    {
+        public int Id { get; set; }
+        /// <summary>Null when it worked, else the reason to show.</summary>
+        public string? Error { get; set; }
+    }
+
+    public sealed class RowDto
+    {
+        public string ItemId { get; set; } = "";
+        public int Quality { get; set; }
+        public long Count { get; set; }
+    }
+
+    public sealed class Snapshot
+    {
+        public int Id { get; set; }
+        public string? Error { get; set; }
+        public bool Advanced { get; set; }
+        public List<RowDto> Rows { get; set; } = new();
+        public string? Jobs { get; set; }
+        public string? Rules { get; set; }
+    }
+
+    public static string CheckoutId(long playerId) => CheckoutPrefix + playerId;
+
+    private static Inventory Checkout(long playerId) => Game1.player.team.GetOrCreateGlobalInventory(CheckoutId(playerId));
+
+    private static string OriginKey(long playerId) => $"{Ids.Data.CraftCheckout}/{playerId}";
+
+    public void Register()
+    {
+        helper.Events.Multiplayer.ModMessageReceived += OnMessage;
+        helper.Events.Multiplayer.PeerDisconnected += (_, e) =>
+        {
+            if (Context.IsMainPlayer)
+                ReturnCheckout(e.Peer.PlayerID, "the player left");
+        };
+        helper.Events.GameLoop.DayEnding += (_, _) =>
+        {
+            if (Context.IsMainPlayer)
+                ReturnAll("end of day");
+        };
+        helper.Events.GameLoop.SaveLoaded += (_, _) =>
+        {
+            if (Context.IsMainPlayer)
+                ReturnAll("loaded with items still checked out");
+        };
+        helper.Events.GameLoop.UpdateTicked += (_, _) =>
+        {
+            if (returnsDue.Count == 0)
+                return;
+            foreach (var (player, due) in returnsDue.ToList())
+            {
+                if (Game1.ticks < due)
+                    continue;
+                returnsDue.Remove(player);
+                ReturnCheckout(player, "crafting page closed");
+            }
+        };
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
+        {
+            pending.Clear();
+            returnsDue.Clear();
+        };
+    }
+
+    // ---- Farmhand side ----
+
+    private void Ask(Request req, string type, Action<object> reply)
+    {
+        req.Id = ++nextRequest;
+        pending[req.Id] = reply;
+        helper.Multiplayer.SendMessage(req, type, new[] { modId }, new[] { Game1.MasterPlayer.UniqueMultiplayerID });
+    }
+
+    private static Request At(GameLocation location, Vector2 tile) =>
+        new() { Location = location.NameOrUniqueName, X = (int)tile.X, Y = (int)tile.Y };
+
+    /// <summary>Asks the host to check out this player's ingredients; <paramref name="ready"/> gets the inventory to craft from.</summary>
+    public void OpenCheckout(GameLocation location, Vector2 tile, Action<Inventory> ready, Action<string> failed)
+    {
+        long me = Game1.player.UniqueMultiplayerID;
+        Ask(At(location, tile), OpenType, reply =>
+        {
+            var r = (Reply)reply;
+            if (r.Error != null)
+                failed(r.Error);
+            else
+                ready(Checkout(me));
+        });
+    }
+
+    /// <summary>The crafting page closed: the host puts the rest back.</summary>
+    public void CloseCheckout() =>
+        helper.Multiplayer.SendMessage(new Request(), CloseType, new[] { modId }, new[] { Game1.MasterPlayer.UniqueMultiplayerID });
+
+    public void AskSnapshot(GameLocation location, Vector2 tile, Action<Snapshot> done) =>
+        Ask(At(location, tile), SnapType, reply => done((Snapshot)reply));
+
+    public void AskStart(GameLocation location, Vector2 tile, ItemKey key, int count, Action<string?> done)
+    {
+        var req = At(location, tile);
+        req.ItemId = key.QualifiedId;
+        req.Quality = key.Quality;
+        req.Count = count;
+        Ask(req, StartType, reply => done(((Reply)reply).Error));
+    }
+
+    public void AskCancel(GameLocation location, Vector2 tile, int jobId, Action<string?> done)
+    {
+        var req = At(location, tile);
+        req.JobId = jobId;
+        Ask(req, CancelType, reply => done(((Reply)reply).Error));
+    }
+
+    public void AskSetStock(GameLocation location, Vector2 tile, ItemKey key, int target, Action<string?> done)
+    {
+        var req = At(location, tile);
+        req.ItemId = key.QualifiedId;
+        req.Quality = key.Quality;
+        req.Count = target;
+        Ask(req, StockType, reply => done(((Reply)reply).Error));
+    }
+
+    private void Resolve(int id, object reply)
+    {
+        if (pending.Remove(id, out var callback))
+            callback(reply);
+    }
+
+    // ---- Messages ----
+
+    private void OnMessage(object? sender, ModMessageReceivedEventArgs e)
+    {
+        if (e.FromModID != modId)
+            return;
+        try
+        {
+            switch (e.Type)
+            {
+                case OpenType when Context.IsMainPlayer:
+                {
+                    var req = e.ReadAs<Request>();
+                    Send(new Reply { Id = req.Id, Error = HostOpen(req, e.FromPlayerID) }, ReadyType, e.FromPlayerID);
+                    break;
+                }
+                case CloseType when Context.IsMainPlayer:
+                    returnsDue[e.FromPlayerID] = Game1.ticks + ReturnDelayTicks;
+                    break;
+                case SnapType when Context.IsMainPlayer:
+                {
+                    var req = e.ReadAs<Request>();
+                    var snap = HostSnapshot(req);
+                    snap.Id = req.Id;
+                    Send(snap, SnapReplyType, e.FromPlayerID);
+                    break;
+                }
+                case StartType when Context.IsMainPlayer:
+                {
+                    var req = e.ReadAs<Request>();
+                    string? error = Home(req) is { } h ? crafting.Start(h.Loc, h.Net, new ItemKey(req.ItemId, req.Quality), req.Count) : T("terminal.noNetwork");
+                    Send(new Reply { Id = req.Id, Error = error }, DoneType, e.FromPlayerID);
+                    break;
+                }
+                case CancelType when Context.IsMainPlayer:
+                {
+                    var req = e.ReadAs<Request>();
+                    string? error = Home(req) is { } h ? (crafting.Cancel(h.Loc, h.Net, req.JobId) ? null : T("terminal.noNetwork")) : T("terminal.noNetwork");
+                    Send(new Reply { Id = req.Id, Error = error }, DoneType, e.FromPlayerID);
+                    break;
+                }
+                case StockType when Context.IsMainPlayer:
+                {
+                    var req = e.ReadAs<Request>();
+                    string? error = Home(req) is { } h ? crafting.SetStockRule(h.Loc, h.Net, new ItemKey(req.ItemId, req.Quality), req.Count) : T("terminal.noNetwork");
+                    Send(new Reply { Id = req.Id, Error = error }, DoneType, e.FromPlayerID);
+                    break;
+                }
+
+                case ReadyType:
+                case DoneType:
+                {
+                    var r = e.ReadAs<Reply>();
+                    Resolve(r.Id, r);
+                    break;
+                }
+                case SnapReplyType:
+                {
+                    var r = e.ReadAs<Snapshot>();
+                    Resolve(r.Id, r);
+                    break;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            monitor.Log($"Crafting message {e.Type} from {e.FromPlayerID} failed: {ex}", LogLevel.Error);
+        }
+    }
+
+    private void Send(object msg, string type, long to) => helper.Multiplayer.SendMessage(msg, type, new[] { modId }, new[] { to });
+
+    private string T(string key) => helper.Translation.Get(key);
+
+    // ---- Host side ----
+
+    private (LocationNetworks Loc, StardewEnergistics.Core.Graph.Network Net)? Home(Request req)
+    {
+        var location = Game1.getLocationFromName(req.Location) ?? Game1.getLocationFromName(req.Location, true);
+        if (location == null)
+            return null;
+        var loc = networks.For(location);
+        var n = loc.NetworkAt(new Vector2(req.X, req.Y));
+        return n != null && loc.IsActive(n) ? networks.Home(loc, n) : null;
+    }
+
+    /// <summary>Fills the player's checkout. Returns null, or why it can't.</summary>
+    private string? HostOpen(Request req, long player)
+    {
+        if (Home(req) is not { } home)
+            return T("terminal.noNetwork");
+        if (!power.IsPowered(home.Loc, home.Net))
+            return T("network.unpowered");
+        var farmer = Game1.getFarmer(player);
+        if (farmer == null)
+            return T("terminal.noNetwork");
+
+        ReturnCheckout(player, "opened again"); // anything left from before goes back first
+        FillCheckout(NetworkStorage.For(home.Loc, home.Net, disks), farmer, $"{req.Location}|{req.X}|{req.Y}");
+        RackFlags.Update(networks, disks, req.Location);
+        return null;
+    }
+
+    /// <summary>Moves this farmer's recipe ingredients from storage into their checkout. Returns the checkout.</summary>
+    internal Inventory FillCheckout(NetworkStorage storage, Farmer farmer, string origin)
+    {
+        var inv = Checkout(farmer.UniqueMultiplayerID);
+        inv.Clear();
+        int stacks = storage.ExtractMatching(inv, IngredientFilter(farmer), MaxCheckoutStacks);
+        Game1.getFarm().modData[OriginKey(farmer.UniqueMultiplayerID)] = origin;
+        monitor.Log($"Crafting checkout for {farmer.Name}: {stacks} stacks.", LogLevel.Trace);
+        return inv;
+    }
+
+    /// <summary>Puts a checkout back into this storage. Returns what didn't fit (the caller drops it).</summary>
+    internal List<Item> EmptyCheckoutInto(NetworkStorage storage, long player)
+    {
+        var inv = Checkout(player);
+        var items = inv.Where(i => i != null && i.Stack > 0).ToList();
+        inv.Clear();
+        Game1.getFarm().modData.Remove(OriginKey(player));
+        return storage.ReturnFromTemp(items);
+    }
+
+    /// <summary>Puts a player's checkout back into the network it came from (host).</summary>
+    public void ReturnCheckout(long player, string why)
+    {
+        var farm = Game1.getFarm();
+        string key = OriginKey(player);
+        if (!Game1.player.team.globalInventories.ContainsKey(CheckoutId(player)))
+        {
+            farm.modData.Remove(key);
+            return;
+        }
+        var inv = Checkout(player);
+        var items = inv.Where(i => i != null && i.Stack > 0).ToList();
+        inv.Clear();
+        string? origin = farm.modData.TryGetValue(key, out string? raw) ? raw : null;
+        farm.modData.Remove(key);
+        if (items.Count == 0)
+            return;
+
+        GameLocation? location = null;
+        var tile = Vector2.Zero;
+        List<Item> leftovers = items!;
+        if (origin?.Split('|') is { Length: 3 } parts && int.TryParse(parts[1], out int x) && int.TryParse(parts[2], out int y))
+        {
+            tile = new Vector2(x, y);
+            location = Game1.getLocationFromName(parts[0]) ?? Game1.getLocationFromName(parts[0], true);
+            var req = new Request { Location = parts[0], X = x, Y = y };
+            if (Home(req) is { } home)
+                leftovers = NetworkStorage.For(home.Loc, home.Net, disks).ReturnFromTemp(items);
+        }
+
+        // Nowhere to put them: drop them at the Terminal (or at the host's feet), never lose them.
+        foreach (var item in leftovers)
+        {
+            if (location != null)
+                Game1.createItemDebris(item, tile * 64 + new Vector2(32, 32), -1, location);
+            else
+                Game1.createItemDebris(item, Game1.player.getStandingPosition(), -1, Game1.player.currentLocation);
+        }
+        monitor.Log($"Crafting checkout of {player} returned ({why}): {items.Count} stacks, {leftovers.Count} dropped.", LogLevel.Debug);
+    }
+
+    private void ReturnAll(string why)
+    {
+        foreach (string id in Game1.player.team.globalInventories.Keys.Where(k => k.StartsWith(CheckoutPrefix)).ToList())
+            if (long.TryParse(id.Substring(CheckoutPrefix.Length), out long player))
+                ReturnCheckout(player, why);
+    }
+
+    /// <summary>Items that are an ingredient of a recipe this farmer knows (by item ID or category).</summary>
+    private Func<ItemKey, bool> IngredientFilter(Farmer farmer)
+    {
+        var ids = new HashSet<string>();
+        var categories = new HashSet<int>();
+        foreach (string name in farmer.craftingRecipes.Keys)
+        {
+            if (!CraftingRecipe.craftingRecipes.ContainsKey(name))
+                continue;
+            try
+            {
+                foreach (string ingredient in new CraftingRecipe(name, false).recipeList.Keys)
+                {
+                    if (int.TryParse(ingredient, out int n) && n < 0)
+                        categories.Add(n);
+                    else
+                        ids.Add(ItemRegistry.QualifyItemId(ingredient) ?? ingredient);
+                }
+            }
+            catch (Exception e)
+            {
+                monitor.Log($"Checkout skipped recipe {name}: {e.Message}", LogLevel.Trace);
+            }
+        }
+        return key => ids.Contains(key.QualifiedId)
+            || categories.Count > 0 && ItemRegistry.GetData(key.QualifiedId) is { } data && categories.Contains(data.Category);
+    }
+
+    private Snapshot HostSnapshot(Request req) =>
+        Home(req) is { } home ? SnapshotOf(home.Loc, home.Net) : new Snapshot { Error = T("terminal.noNetwork") };
+
+    /// <summary>What an online farmhand's autocraft screen shows for a network (host).</summary>
+    internal Snapshot SnapshotOf(LocationNetworks loc, StardewEnergistics.Core.Graph.Network net)
+    {
+        var home = (Loc: loc, Net: net);
+        var storage = NetworkStorage.For(home.Loc, home.Net, disks);
+        var core = home.Net.Core != null ? home.Loc.ObjectOf(home.Net.Core) : null;
+        return new Snapshot
+        {
+            Advanced = CraftingService.IsAdvanced(home.Net),
+            Rows = storage.Rows().Where(r => r.Key != null)
+                .Select(r => new RowDto { ItemId = r.Key!.Value.QualifiedId, Quality = r.Key.Value.Quality, Count = r.Count }).ToList(),
+            Jobs = core != null ? JobQueueCodec.Encode(CraftingService.JobsOf(core)) : null,
+            Rules = StockRuleCodec.Encode(CraftingService.StockRulesOf(home.Loc, home.Net)),
+        };
+    }
+
+    /// <summary>Turns a snapshot's rows into stock the planner can read.</summary>
+    public static StockSnapshot StockOf(Snapshot s) => new(s.Rows.Select(r => (new ItemKey(r.ItemId, r.Quality), r.Count)));
+}
