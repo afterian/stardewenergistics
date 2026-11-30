@@ -92,6 +92,8 @@ namespace StardewEnergistics
             public const string GuideWorld = ModDataPrefix + "GuideWorld";
             /// <summary>On the farm: tiers built so far, comma-separated tier numbers.</summary>
             public const string TiersBuilt = ModDataPrefix + "TiersBuilt";
+            /// <summary>On a player: the Terminal's sort, filter and grouping (TerminalViewOptions.Encode).</summary>
+            public const string TerminalView = ModDataPrefix + "TerminalView";
         }
 
         /// <summary>Player stat counting Copper Processors pressed (T2 gate).</summary>

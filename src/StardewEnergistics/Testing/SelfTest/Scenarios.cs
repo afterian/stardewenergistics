@@ -53,6 +53,7 @@ internal static class Scenarios
         new("network", "Core, racks and Terminal join one powered network", Network),
         new("disks", "Insert and remove disks in a Storage Rack", Disks),
         new("terminal", "Store and withdraw through the Terminal screen", Terminal),
+        new("terminal-view", "Terminal Sort, Show, Group and search buttons, by mouse and controller; the choice is kept", FeatureScenarios.TerminalView),
         new("capacity", "Disk kind and item limits; space frees on withdraw", Capacity),
         new("targeting", "Controller targeting and big-craftable top halves", Targeting),
         new("break-rack", "Breaking racks and generators drops their contents", BreakRack),
