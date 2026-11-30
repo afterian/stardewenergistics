@@ -150,17 +150,16 @@ internal sealed class OverlayRenderer
         return kind == BlockKind.Core ? Connected : null;
     }
 
-    /// <summary>True when no disk on the network has room left (host only; farmhands don't hold disk contents).</summary>
+    /// <summary>True when no disk on the network has room left. Online farmhands don't hold disk contents: they read the host's mark.</summary>
     private bool IsFull(LocationNetworks loc, Network network, SObject rack)
     {
-        if (!Context.IsMainPlayer)
-            return false;
+        if (!Context.IsMainPlayer && !Context.IsSplitScreen)
+            return rack.modData.ContainsKey(Ids.Data.RackFull);
         int tick = Game1.ticks;
         if (fullCache.TryGetValue(rack, out var cached) && tick - cached.Tick < 60)
             return cached.Full;
 
-        var contents = NetworkStorage.ForOne(loc, network, disks).Disks.Disks;
-        bool full = contents.Count > 0 && contents.All(d => d.FreeItems <= 0 || (!d.Spec.UnlimitedKinds && d.KindsUsed >= d.Spec.MaxKinds));
+        bool full = RackFlags.IsFull(loc, network, disks);
         if (fullCache.Count > 500)
             fullCache.Clear();
         fullCache[rack] = (tick, full);

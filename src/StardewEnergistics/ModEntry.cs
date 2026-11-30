@@ -77,6 +77,7 @@ namespace StardewEnergistics
                 links.OnTimeChanged();
                 crafting.OnTimeChanged();
                 feeds.OnTimeChanged();
+                RackFlags.UpdateAll(networks, disks);
             };
             helper.ConsoleCommands.Add("se_perf", "Run all Machine Links now and show how long it took.", (_, _) =>
             {

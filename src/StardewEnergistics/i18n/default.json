@@ -159,6 +159,7 @@
   "auto.ready": "Ready to make. Uses: {{items}}",
   "auto.noRack": "Connect a Crafting Rack to the network (beside the Core, or by wire) to autocraft.",
   "auto.noPower": "The network has no power.",
+  "mp.hostSlow": "The host hasn't answered yet. Does the host have the same Stardew Energistics version?",
   "auto.hostOnly": "Only the host can start autocraft jobs for now.",
   "auto.jobs": "Jobs",
   "auto.noJobs": "No jobs.",

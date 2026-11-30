@@ -332,7 +332,7 @@ Each step is one PR with its play tests, merged when green.
 | Step | What | Size | Needs |
 | --- | --- | --- | --- |
 | **MP1** | Progression fix (§5.2): tiers built per owner, gates read the player's own list, old farm-wide list shared out once; `mp-progression` | S | done |
-| **MP2** | Farmhand disk actions (§6.1 disk rows), rack `Full` flags, disk summaries, message router (§6.4) | M | — |
+| **MP2** | Farmhand disk actions (§6.1 disk rows): a disk read at a bigger tier upgrades on the host, rack `Full` flags, "disk inserted" counts from the host, a slow-host warning; `mp-disks` | M | done |
 | **MP3** | Crafting checkout (§6.2) for online and split-screen, autocraft over messages (§6.3), whole items on farmhand Terminals | L | MP2 |
 | **MP4** | Ownership and joining (§3, §4): owners, shared groups, private Ports/Uplinks, primary, `mp-ownership`; Network View lock marker | M | D2 |
 | **MP5** | Split-screen audit (§7), `mp-splitscreen` (S-MP1) | S–M | MP3 |

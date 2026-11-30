@@ -37,7 +37,7 @@ internal static class Scenarios
     private const string ChestQ = "(BC)130";
 
     /// <summary>Plain stackable objects for filling a disk's kinds (20 = a Copper Disk's limit, plus spares).</summary>
-    private static readonly string[] Kinds =
+    internal static readonly string[] Kinds =
     {
         "(O)390", "(O)388", "(O)330", "(O)771", "(O)382", "(O)378", "(O)380", "(O)384", "(O)334", "(O)335",
         "(O)336", "(O)92", "(O)709", "(O)80", "(O)338", "(O)24", "(O)192", "(O)190", "(O)188", "(O)250",
@@ -73,6 +73,7 @@ internal static class Scenarios
         new("wireless", "Wireless Terminal opens the network from anywhere in the building", FeatureScenarios.Wireless),
         new("keep-stock", "Advanced Crafting Rack keeps an item in stock overnight", FeatureScenarios.KeepInStock, ThrowawayOnly: true),
         new("mp-progression", "Multiplayer: each player earns their own tiers from the networks they own; old farm-wide tiers are shared out once", MultiplayerScenarios.Progression),
+        new("mp-disks", "Multiplayer: a disk crafted bigger by a farmhand gets its new limits on the host; full racks are marked for farmhands", MultiplayerScenarios.Disks),
         new("save", "Save data and the game's own save format keep everything", Save),
         new("quest", "Maru's journal letter, tier letters teach recipes, journal goals tick", Quest.Run, ThrowawayOnly: true),
         new("playthrough", "The whole mod from day one to the journal's last page, as a player", Playthrough.Run, ThrowawayOnly: true),
