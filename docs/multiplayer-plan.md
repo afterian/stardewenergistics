@@ -1,6 +1,6 @@
 # Multiplayer plan
 
-Status: **Proposed (2026-11-30)**, plan only, nothing implemented yet. Asked for by the user: "make the mod work
+Status: **Implemented (2026-11-30), MP1–MP6**, not yet tested in game (see `docs/testing/mp.md`). Left for later: linked chests in a farmhand's crafting checkout, whole items on farmhand Terminals, Uplink sharing per owner, Network View lock marker, the split-screen and two-process play-tester spikes. Asked for by the user: "make the mod work
 fully in multiplayer. Each person and cabin has separate networks, but they should be able to be connected
 together on the farm outdoor level. I was not able to craft because I was not the host."
 
@@ -335,8 +335,8 @@ Each step is one PR with its play tests, merged when green.
 | **MP2** | Farmhand disk actions (§6.1 disk rows): a disk read at a bigger tier upgrades on the host, rack `Full` flags, "disk inserted" counts from the host, a slow-host warning; `mp-disks` | M | done |
 | **MP3** | Crafting checkout (§6.2) and autocraft over messages (§6.3) for online farmhands; `mp-craft`. Left for later: linked chests in the checkout, whole items on farmhand Terminals, split-screen checkout (MP5) | L | done |
 | **MP4** | Ownership and joining (§3, §4): owners, `FarmLinks` lanes per owner on each cable, private Ports (Network Wrench), cabin leads a group without the farmhouse, reach-early per owner's home, Wireless Terminal opens your own home; Core `FarmLinksTests`, playthrough wrench check. Not yet: Uplink sharing per owner, a lock marker in Network View | M | done |
-| **MP5** | Split-screen audit (§7), `mp-splitscreen` (S-MP1) | S–M | MP3 |
-| **MP6** | Two-process online play-tester (S-MP2), `docs/testing/mp.md`, decisions and handoff updated, version 0.7.0 | M | MP1–MP5 |
+| **MP5** | Split-screen audit (§7): host-only loops already guarded, per-screen state already `PerScreen`; the local Terminal crafting page now takes only the player's recipe ingredients, so two screens can craft at once. `mp-splitscreen` (S-MP1) left for later: manual check in `docs/testing/mp.md` | S | done |
+| **MP6** | `docs/testing/mp.md` (manual checks), decisions and handoff updated, version 0.7.0. Two-process online play-tester (S-MP2) left for later | M | done |
 
 MP1 alone fixes "I couldn't craft" at the game's crafting menu. MP3 fixes the Terminal's Craft button.
 

@@ -317,7 +317,7 @@ internal sealed class CraftNet
     {
         var inv = Checkout(farmer.UniqueMultiplayerID);
         inv.Clear();
-        int stacks = storage.ExtractMatching(inv, IngredientFilter(farmer), MaxCheckoutStacks);
+        int stacks = storage.ExtractMatching(inv, RecipeSource.IngredientFilter(farmer, monitor), MaxCheckoutStacks);
         Game1.getFarm().modData[OriginKey(farmer.UniqueMultiplayerID)] = origin;
         monitor.Log($"Crafting checkout for {farmer.Name}: {stacks} stacks.", LogLevel.Trace);
         return inv;
@@ -379,34 +379,6 @@ internal sealed class CraftNet
         foreach (string id in Game1.player.team.globalInventories.Keys.Where(k => k.StartsWith(CheckoutPrefix)).ToList())
             if (long.TryParse(id.Substring(CheckoutPrefix.Length), out long player))
                 ReturnCheckout(player, why);
-    }
-
-    /// <summary>Items that are an ingredient of a recipe this farmer knows (by item ID or category).</summary>
-    private Func<ItemKey, bool> IngredientFilter(Farmer farmer)
-    {
-        var ids = new HashSet<string>();
-        var categories = new HashSet<int>();
-        foreach (string name in farmer.craftingRecipes.Keys)
-        {
-            if (!CraftingRecipe.craftingRecipes.ContainsKey(name))
-                continue;
-            try
-            {
-                foreach (string ingredient in new CraftingRecipe(name, false).recipeList.Keys)
-                {
-                    if (int.TryParse(ingredient, out int n) && n < 0)
-                        categories.Add(n);
-                    else
-                        ids.Add(ItemRegistry.QualifyItemId(ingredient) ?? ingredient);
-                }
-            }
-            catch (Exception e)
-            {
-                monitor.Log($"Checkout skipped recipe {name}: {e.Message}", LogLevel.Trace);
-            }
-        }
-        return key => ids.Contains(key.QualifiedId)
-            || categories.Count > 0 && ItemRegistry.GetData(key.QualifiedId) is { } data && categories.Contains(data.Category);
     }
 
     private Snapshot HostSnapshot(Request req) =>

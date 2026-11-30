@@ -16,7 +16,7 @@ Confirmed decisions log. The full design is in `docs/design-plan.md`; status and
 - No auto mode: Machine Links are always player-configured.
 - No Harvester or Planter.
 - Gated progression via Maru's letters by friendship hearts (T1–T6 in the plan).
-- Multiplayer: host-authoritative, one shared farm network.
+- Multiplayer: host-authoritative, one shared farm network. (Superseded 2026-11-30: separate networks per player, joined by cable; see the multiplayer entries below.)
 - Testing: Windows PC + two Steam Decks auto-updating from a public GitHub test release (`test-latest`) before Nexus.
 - Deck builds (Proposed, 2026-11-27): built on the user's PC by an outbound-only watcher (scheduled task, no admin, builds only `main`), not a GitHub self-hosted runner, which the user rejected as a security risk. Published to release `test-latest`; the Deck launcher installs it on every game start and launches through SMAPI. Version `x.y.z-build.N` (N = commit count) so multiplayer players can compare builds. Building on GitHub's servers was rejected: it would mean uploading the game's copyrighted DLLs. Public vs private repo: both supported; private only adds the Deck token step.
 - Deck install (Proposed, 2026-11-27): no typing on the Deck. A double-click `.desktop` installer (public repo) installs SMAPI and the launcher and sets the Launch Options by editing Steam's localconfig.vdf while Steam is closed. The guide assumes a public repo; the token path stays as a fallback.
