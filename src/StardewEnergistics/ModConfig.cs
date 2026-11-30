@@ -27,8 +27,8 @@ public sealed class ModConfig
     /// <summary>Power from one Battery Pack.</summary>
     public int BatteryPower { get; set; } = 100;
 
-    /// <summary>Power from one Coal (user, 2026-11-28: 5, so a starter network burns about 1–2 Coal a day).</summary>
-    public int CoalPower { get; set; } = 5;
+    /// <summary>Power from one Coal (user, 2026-11-30: 20, 4x the old 5, so one Coal runs a starter network about 3 days).</summary>
+    public int CoalPower { get; set; } = 20;
 
     /// <summary>Power from one Hardwood.</summary>
     public int HardwoodPower { get; set; } = 1;
@@ -42,13 +42,14 @@ public sealed class ModConfig
     public int ConfigVersion { get; set; }
 
     /// <summary>The current <see cref="ConfigVersion"/>.</summary>
-    internal const int CurrentVersion = 2;
+    internal const int CurrentVersion = 3;
 
     /// <summary>
     /// Brings an older config.json up to date. Returns true if anything changed (then write it back).
     /// Version 1: the Coal default went from 1 to 5 power; an old file still holding 1 gets 5.
     /// Version 2: test mode became off by default (user, 2026-11-28); old files, saved with it on, turn it off once.
     /// Switching it back on later sticks, since the file is then at version 2.
+    /// Version 3: Coal burns 4x as long (user, 2026-11-30); a file still holding the old default 5 gets 20.
     /// </summary>
     internal bool Upgrade()
     {
@@ -58,6 +59,8 @@ public sealed class ModConfig
             CoalPower = 5;
         if (ConfigVersion < 2)
             TestMode = false;
+        if (ConfigVersion < 3 && CoalPower == 5)
+            CoalPower = 20;
         ConfigVersion = CurrentVersion;
         return true;
     }

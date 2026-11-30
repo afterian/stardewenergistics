@@ -39,7 +39,7 @@ Confirmed decisions log. The full design is in `docs/design-plan.md`; status and
 
 - Wire connection (confirmed by the user in the playtest, 2026-11-28): wire on a block's own tile **or on any of the 4 tiles beside it** connects (`ConnectionRule.OwnTileOrNeighbours`, the default). Config `WireUnderBlockOnly` switches back to own-tile only.
 - Terminal reach before Network Ports: own building only (default). The config option "Terminals reach all buildings early" stays available, off by default (user, 2026-11-28).
-- Coal Generator: 1 Coal = 5 power, Hardwood 1 (user, 2026-11-28). Old config.json files with Coal 1 are moved to 5 once.
+- Coal Generator: 1 Coal = 20 power, Hardwood 1 (user, 2026-11-30: "make the coal last 4x as long"; was 5 from 2026-11-28). Same power per day, each Coal burns 4x longer. Old config.json files still on a default (1 or 5) move to 20 once; a custom value is kept.
 - Shipping Links go on the farm's main Shipping Bin too (user, 2026-11-28): use the Link on the bin, run wire on any tile right beside it, set it up with the wrench. Outdoors it needs a network with a Core: an outdoor Computer Core, or (T5) a Network Port joining the farmhouse. The Mini-Shipping Bin still works with wire under it.
 - Two Computer Cores on one network stop it until one is moved; each Core shows the "two Cores" problem (user, 2026-11-28).
 - Keep-in-stock rules start jobs overnight only (user, 2026-11-28).
