@@ -99,7 +99,7 @@ The Storage screen has a second button row: Sort, Show (filter by item type) and
 
 ## Multiplayer plan (2026-11-30)
 
-`docs/multiplayer-plan.md` (Proposed, not implemented): separate networks per player (farmhouse, cabins, owned buildings) that join through Ports on the Farm, why a farmhand couldn't craft (mod recipes only come from that player's own Maru letters; online farmhands' Terminals have no Craft/Autocraft), and steps MP1–MP6. Waiting on the user: D1 (shared unlocks vs per-player) and D2 (cable joining shares with a private Port option vs both owners agree).
+`docs/multiplayer-plan.md` (Proposed, not implemented): separate networks per player (farmhouse, cabins, owned buildings) that join through Ports on the Farm, why a farmhand couldn't craft (mod recipes only come from that player's own Maru letters; online farmhands' Terminals have no Craft/Autocraft), and steps MP1–MP6. Decided: D1 each player earns their own tiers, D2 cable joins players with a private-Port option. **MP1 done** (per-player built tiers, `mp-progression`); **not yet self-tested in game:** `deploy\selftest.bat -Only mp-progression,quest,playthrough`.
 
 ## Final review (2026-11-28)
 

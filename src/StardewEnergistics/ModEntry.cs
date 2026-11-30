@@ -90,6 +90,7 @@ namespace StardewEnergistics
                 links.OnDayEnding();
                 crafting.OnDayEnding();
                 shipping.OnDayEnding();
+                progression.OnDayEnding();
             };
 
             var wireInput = new WireInput(helper, Monitor, config, wires, renderer);
@@ -134,6 +135,7 @@ namespace StardewEnergistics
         private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
         {
             save.Load();
+            progression.MigrateFarmWideTiers();
             wireSync.RequestFullSync();
             Monitor.Log($"Save loaded for {Game1.player.Name}; Stardew Energistics is running.", LogLevel.Info);
             Game1.addHUDMessage(new HUDMessage("Stardew Energistics is running!", HUDMessage.newQuest_type));

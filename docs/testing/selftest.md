@@ -95,6 +95,7 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | power-feed | A Power Feed moves a struck Lightning Rod's Battery Pack into the Power Rack; refused elsewhere; wrench removes it |
 | wireless | The Wireless Terminal opens the network; with none it says so |
 | keep-stock | A keep-in-stock rule starts a job overnight and tops the item up (launched only) |
+| mp-progression | Each player earns their own tiers: a network's tiers go to its owner only (farmhouse = host), the old farm-wide list is shared out once, gates read the player's own list |
 | save | Mod save data and the game's own location XML keep wire, disks and block data |
 | quest | Short quest check: journal letter, T1/T2 letters and their recipes, first goals (launched only) |
 | playthrough | Everything, start to finish (above; launched only) |
