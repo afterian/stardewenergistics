@@ -72,6 +72,7 @@ internal static class Scenarios
         new("power-feed", "Power Feed moves a Lightning Rod's battery into the Power Rack", FeatureScenarios.PowerFeed),
         new("wireless", "Wireless Terminal opens the network from anywhere in the building", FeatureScenarios.Wireless),
         new("keep-stock", "Advanced Crafting Rack keeps an item in stock overnight", FeatureScenarios.KeepInStock, ThrowawayOnly: true),
+        new("mp-progression", "Multiplayer: each player earns their own tiers from the networks they own; old farm-wide tiers are shared out once", MultiplayerScenarios.Progression),
         new("save", "Save data and the game's own save format keep everything", Save),
         new("quest", "Maru's journal letter, tier letters teach recipes, journal goals tick", Quest.Run, ThrowawayOnly: true),
         new("playthrough", "The whole mod from day one to the journal's last page, as a player", Playthrough.Run, ThrowawayOnly: true),

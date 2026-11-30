@@ -8,12 +8,10 @@ This replaces the old line "Multiplayer: host-authoritative, one shared farm net
 `docs/design-plan.md` §6 and `docs/decisions.md` once the user approves it. The host stays the authority for all
 network logic; what changes is **who owns a network** and **how networks of different players join**.
 
-Two choices are waiting on the user (asked in the project thread). The plan is written with the recommended
-option and says where the other option would change it:
+The user decided both open choices on 2026-11-30:
 
-- **D1, progression:** shared unlocks (recommended) or each player earns their own.
-- **D2, joining other players' networks:** connecting by cable shares, each Port can be set private (recommended),
-  or both owners must say yes first.
+- **D1, progression: each player earns their own** (§5.2 is the plan; §5.1 is kept for the record). Done in MP1.
+- **D2, joining other players' networks: connecting by cable shares, each Port can be set private.**
 
 ---
 
@@ -145,7 +143,7 @@ reach-early only within an owner.
 
 ## 5. Progression in multiplayer (D1)
 
-### 5.1 Recommended: shared unlocks
+### 5.1 Not chosen: shared unlocks
 
 - The host evaluates the gates **once for the farm**: each requirement is met if **any** player meets it
   (hearts with Maru, mine depth, processors crafted, Iridium Bar, Prismatic Shard). `TiersBuilt` stays farm-wide.
@@ -158,7 +156,7 @@ reach-early only within an owner.
 - The journal's goals stay per player (each player ticks their own); its "Maru's conditions" box shows the farm's
   progress and who met each requirement.
 
-### 5.2 Alternative: each player earns their own
+### 5.2 Chosen (D1): each player earns their own (MP1, done)
 
 - Gates are checked per player against their own stats (as now), but `TiersBuilt` becomes per owner: a tier counts
   as built when **that player's** networks (or a shared group they're in) have it.
@@ -333,7 +331,7 @@ Each step is one PR with its play tests, merged when green.
 
 | Step | What | Size | Needs |
 | --- | --- | --- | --- |
-| **MP1** | Progression fix (§5): farm-wide unlocks, letters to every player, late joiners catch up; `mp-progression` | S | D1 |
+| **MP1** | Progression fix (§5.2): tiers built per owner, gates read the player's own list, old farm-wide list shared out once; `mp-progression` | S | done |
 | **MP2** | Farmhand disk actions (§6.1 disk rows), rack `Full` flags, disk summaries, message router (§6.4) | M | — |
 | **MP3** | Crafting checkout (§6.2) for online and split-screen, autocraft over messages (§6.3), whole items on farmhand Terminals | L | MP2 |
 | **MP4** | Ownership and joining (§3, §4): owners, shared groups, private Ports/Uplinks, primary, `mp-ownership`; Network View lock marker | M | D2 |

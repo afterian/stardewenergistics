@@ -34,6 +34,7 @@ internal static class Quest
         var farm = Game1.getFarm();
         farm.modData.Remove(Ids.Data.GuideWorld);
         farm.modData.Remove(Ids.Data.TiersBuilt);
+        StardewEnergistics.Progression.ProgressionService.ClearBuilt(p);
         SetMaruHearts(c, 0);
         p.stats.Set(Ids.StatCopperProcessors, 0);
         p.deepestMineLevel = 0;
@@ -93,6 +94,7 @@ internal static class Quest
         c.S.Links.OnDayEnding();
         c.S.Crafting.OnDayEnding();
         c.S.Shipping.OnDayEnding();
+        c.S.Progression.OnDayEnding();
         c.S.Networks.Clear();
     }
 

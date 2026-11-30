@@ -27,19 +27,45 @@ internal sealed class ProgressionService
 
     public bool GatesEnabled { get; set; } = true;
 
-    public static HashSet<TierId> TiersBuilt()
+    /// <summary>Tiers the local player has built.</summary>
+    public static HashSet<TierId> TiersBuilt() => TiersBuilt(Game1.player);
+
+    /// <summary>
+    /// Tiers this player has built. In multiplayer each player earns their own: a tier counts once a network they own
+    /// (or a group they're joined into) has it. The host writes these to the farm's modData, which every player reads.
+    /// </summary>
+    public static HashSet<TierId> TiersBuilt(Farmer player) =>
+        BuiltTiers.Parse(Game1.getFarm().modData.TryGetValue(BuiltTiers.KeyFor(Ids.Data.TiersBuilt, player.UniqueMultiplayerID), out string? raw) ? raw : null);
+
+    /// <summary>Records a tier as built for one player (host).</summary>
+    public static void MarkBuilt(long playerId, TierId tier)
     {
         var farm = Game1.getFarm();
-        return farm.modData.TryGetValue(Ids.Data.TiersBuilt, out string? raw)
-            ? raw.Split(',').Where(s => int.TryParse(s, out _)).Select(s => (TierId)int.Parse(s)).ToHashSet()
-            : new HashSet<TierId>();
+        string key = BuiltTiers.KeyFor(Ids.Data.TiersBuilt, playerId);
+        if (BuiltTiers.With(farm.modData.TryGetValue(key, out string? raw) ? raw : null, tier) is { } updated)
+            farm.modData[key] = updated;
     }
 
-    private static void MarkBuilt(TierId tier)
+    /// <summary>Forgets every tier a player has built (self-test resets).</summary>
+    public static void ClearBuilt(Farmer player) =>
+        Game1.getFarm().modData.Remove(BuiltTiers.KeyFor(Ids.Data.TiersBuilt, player.UniqueMultiplayerID));
+
+    /// <summary>
+    /// Saves from before per-player tiers kept one farm-wide list: every player the save knows keeps those tiers (host, once).
+    /// </summary>
+    public void MigrateFarmWideTiers()
     {
-        var built = TiersBuilt();
-        if (built.Add(tier))
-            Game1.getFarm().modData[Ids.Data.TiersBuilt] = string.Join(",", built.Select(t => (int)t).OrderBy(n => n));
+        if (!Context.IsMainPlayer)
+            return;
+        var farm = Game1.getFarm();
+        if (!farm.modData.TryGetValue(Ids.Data.TiersBuilt, out string? legacy))
+            return;
+        var players = Game1.getAllFarmers().Select(f => f.UniqueMultiplayerID);
+        foreach (var (id, value) in BuiltTiers.SplitLegacy(legacy, players,
+            id => farm.modData.TryGetValue(BuiltTiers.KeyFor(Ids.Data.TiersBuilt, id), out string? v) ? v : null))
+            farm.modData[BuiltTiers.KeyFor(Ids.Data.TiersBuilt, id)] = value;
+        farm.modData.Remove(Ids.Data.TiersBuilt);
+        monitor.Log("Built tiers are now kept per player; every player keeps the farm's earlier ones.", LogLevel.Debug);
     }
 
     public ProgressSnapshot Snapshot(Farmer player) => new(
@@ -52,7 +78,7 @@ internal sealed class ProgressionService
         // Qi's Walnut Room opens once the farm has found 100 Golden Walnuts.
         QiWalnutRoomOpen: Game1.netWorldState.Value.GoldenWalnutsFound >= 100,
         HasPrismaticShard: player.Items.ContainsId("(O)74"),
-        TiersBuilt: TiersBuilt(),
+        TiersBuilt: TiersBuilt(player),
         LettersSent: ContentInjector.TiersWithMail.Where(t => player.hasOrWillReceiveMail(ContentInjector.MailId(t))).ToHashSet(),
         TalkedToMaru: TalkedTo(player, "Maru"));
 
@@ -67,8 +93,19 @@ internal sealed class ProgressionService
     {
         if (Context.IsMainPlayer)
             RecordBuiltTiers();
+        SendLetters(Game1.player);
+    }
 
-        var player = Game1.player;
+    /// <summary>The host records tiers built before the night too, so farmhands see them when their morning starts.</summary>
+    public void OnDayEnding()
+    {
+        if (Context.IsMainPlayer)
+            RecordBuiltTiers();
+    }
+
+    /// <summary>Has Maru mail this player every tier letter they've earned. Each player (host, farmhand, split-screen) runs this for themselves.</summary>
+    public void SendLetters(Farmer player)
+    {
         var unlocked = new GateEvaluator(GatesEnabled).Unlocked(Snapshot(player));
         foreach (var tier in ContentInjector.TiersWithMail.Where(unlocked.Contains))
         {
@@ -76,31 +113,45 @@ internal sealed class ProgressionService
             if (!player.hasOrWillReceiveMail(mail))
             {
                 player.mailbox.Add(mail);
-                monitor.Log($"Maru sent the {tier} blueprints.", LogLevel.Info);
+                monitor.Log($"Maru sent {player.Name} the {tier} blueprints.", LogLevel.Info);
             }
         }
     }
 
     private void RecordBuiltTiers()
     {
-        if (Game1.getAllFarmers().Any(f => f.craftingRecipes.ContainsKey(Ids.ProcessorPress) && f.stats.Get(Ids.StatCopperProcessors) > 0))
-            MarkBuilt(TierId.T1Components);
+        foreach (var f in Game1.getAllFarmers())
+            if (f.craftingRecipes.ContainsKey(Ids.ProcessorPress) && f.stats.Get(Ids.StatCopperProcessors) > 0)
+                MarkBuilt(f.UniqueMultiplayerID, TierId.T1Components);
 
         foreach (var loc in networks.AllWithCores())
+            RecordBuilt(loc);
+    }
+
+    /// <summary>Credits the tiers this location's networks show to the players who own them (host).</summary>
+    public void RecordBuilt(LocationNetworks loc)
+    {
+        foreach (var n in loc.Graph.Networks.Where(n => n.Working))
         {
-            foreach (var n in loc.Graph.Networks.Where(n => n.Working))
-            {
-                if (n.OfKind(BlockKind.StorageRack).Any() && n.OfKind(BlockKind.Terminal).Any() && power.IsPowered(loc, n))
-                    MarkBuilt(TierId.T2SimpleStorage);
-                if (power.IsPowered(loc, n) && loc.ObjectsOf(n, BlockKind.MachineLink).Any(o => Machines.MachineLinkService.SettingsOf(o).Configured))
-                    MarkBuilt(TierId.T3Automation);
-                if (power.IsPowered(loc, n) && n.OfKind(BlockKind.CraftingRack).Any())
-                    MarkBuilt(TierId.T4Autocrafting);
-                if (power.IsPowered(loc, n) && n.Working && loc.Manager.GroupOf(n) is { Members.Count: > 2 })
-                    MarkBuilt(TierId.T5LinkedBuildings);
-                if (power.IsPowered(loc, n) && n.OfKind(BlockKind.AdvCraftingRack).Any())
-                    MarkBuilt(TierId.T6WholeFarm);
-            }
+            if (!power.IsPowered(loc, n))
+                continue;
+            var built = new List<TierId>();
+            if (n.OfKind(BlockKind.StorageRack).Any() && n.OfKind(BlockKind.Terminal).Any())
+                built.Add(TierId.T2SimpleStorage);
+            if (loc.ObjectsOf(n, BlockKind.MachineLink).Any(o => Machines.MachineLinkService.SettingsOf(o).Configured))
+                built.Add(TierId.T3Automation);
+            if (n.OfKind(BlockKind.CraftingRack).Any())
+                built.Add(TierId.T4Autocrafting);
+            if (n.OfKind(BlockKind.AdvCraftingRack).Any())
+                built.Add(TierId.T6WholeFarm);
+
+            // A building's own tiers go to its owner. Linking buildings counts for everyone in the group.
+            long owner = NetworkOwners.OwnerOf(loc, n);
+            foreach (var tier in built)
+                MarkBuilt(owner, tier);
+            if (loc.Manager.GroupOf(n) is { Members.Count: > 2 })
+                foreach (long member in NetworkOwners.OwnersOfGroup(networks, loc, n))
+                    MarkBuilt(member, TierId.T5LinkedBuildings);
         }
     }
 }

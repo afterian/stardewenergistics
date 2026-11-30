@@ -17,7 +17,7 @@ public static class PlayTestCoverage
     {
         "coverage", "placement", "wire", "wire-placement", "network", "disks", "terminal", "terminal-view", "capacity", "targeting", "break-rack", "chest-link",
         "power", "power-day", "machine-link", "autocraft", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link",
-        "power-feed", "wireless", "keep-stock", "save", "config", "quest", "playthrough", "showcase",
+        "power-feed", "wireless", "keep-stock", "mp-progression", "save", "config", "quest", "playthrough", "showcase",
     };
 
     private static PlayTestFeature F(string id, string what, params string[] scenarios) => new(id, what, scenarios);
@@ -96,6 +96,7 @@ public static class PlayTestCoverage
         F("crafting.qiGems", "recipes with Qi Gems spend them from the player's Qi Gem balance", "playthrough"),
         F("config.testModeOff", "test mode off by default; old configs turned off once, a later choice sticks", "config"),
         F("save.roundtrip", "mod data and the game's save format keep everything", "save"),
+        F("mp.ownTiers", "multiplayer: each player earns their own tiers from networks they own; old farm-wide tiers shared out once", "mp-progression"),
         F("progression.gates", "each tier letter waits for its last missing requirement", "playthrough"),
     };
 
