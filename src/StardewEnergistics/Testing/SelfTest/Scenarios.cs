@@ -396,6 +396,39 @@ internal static class Scenarios
         c.Input.Press(SButton.ControllerX, c.T(9, 5), c.Player.GetGrabTile(), mouse: false);
         c.CheckEqual("controller X: Battery Pack goes into the Power Rack", 1, RackSlots.GetInts(power, Ids.Data.RackCharge).Count);
         c.CheckEqual("controller X: one Battery Pack used", 2, c.Carried(O(BatteryPack)));
+
+        // Reach is one tile, like the vanilla machines beside our blocks (Deck playtest, 2026-11-30).
+        // Empty hand, rack diagonal, facing away: nothing, as with a vanilla machine there.
+        c.StandAt(c.T(5, 1), Game1.down);
+        c.HoldNothing();
+        taken = c.Input.Press(SButton.ControllerA, c.T(9, 5), c.Player.GetGrabTile(), mouse: false);
+        c.Check("reach: empty hand doesn't reach a diagonal rack it isn't facing", !taken);
+
+        // A Battery Pack doesn't reach round to a Storage Rack (only the Power Rack takes it).
+        c.StandAt(c.T(5, 1), Game1.down);
+        c.Hold(O(BatteryPack), 2);
+        taken = c.Input.Press(SButton.ControllerA, c.T(9, 5), c.Player.GetGrabTile(), mouse: false);
+        c.Check("reach: Battery Pack not taken by a nearby Storage Rack", !taken);
+        c.CheckEqual("reach: Battery Pack kept", 2, c.Carried(O(BatteryPack)));
+
+        // Facing down at a rack's top half from two tiles above: too far.
+        var far = c.Place(BC(Ids.StorageRack), c.T(8, 4))!;
+        c.StandAt(c.T(8, 2), Game1.down);
+        c.Hold(c.NewDisk());
+        taken = c.Input.Press(SButton.ControllerA, c.T(0, 5), c.Player.GetGrabTile(), mouse: false);
+        c.Check("reach: controller facing a top half two tiles away does nothing", !taken);
+        c.CheckEqual("reach: far rack unchanged", 0, RackSlots.Get(far, Ids.Data.RackDisks).Count);
+
+        // The cursor on that top half, in reach, still means the rack (as with vanilla machines).
+        taken = c.Input.Press(SButton.MouseRight, c.T(8, 3));
+        c.Check("reach: cursor on the top half next to the player is taken", taken);
+        c.CheckEqual("reach: disk went into the rack", 1, RackSlots.Get(far, Ids.Data.RackDisks).Count);
+
+        // Standing behind it on the top half, facing down: the rack is right there.
+        c.StandAt(c.T(8, 3), Game1.down);
+        c.Hold(c.NewDisk());
+        c.Input.Press(SButton.ControllerA, c.T(0, 5), c.Player.GetGrabTile(), mouse: false);
+        c.CheckEqual("reach: facing the rack from behind works", 2, RackSlots.Get(far, Ids.Data.RackDisks).Count);
     }
 
     private static IEnumerable<object?> BreakRack(SelfTestContext c)

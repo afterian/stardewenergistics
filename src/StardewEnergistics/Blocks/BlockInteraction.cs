@@ -71,7 +71,7 @@ internal sealed class BlockInteraction
         if (HandleMainBin(e.Button, location, tile))
             return;
 
-        if (FindTarget(location, e.Cursor.GrabTile) is not { } found)
+        if (FindTarget(location, e.Cursor) is not { } found)
             return;
         tile = found.Tile;
         var obj = found.Obj;
@@ -152,25 +152,33 @@ internal sealed class BlockInteraction
     }
 
     /// <summary>
-    /// The object the player means: the tile under the cursor (or the base of a big craftable whose top half
-    /// was clicked), else the tile the player faces. If neither has anything, look at the 8 tiles around the
-    /// player (facing side first), like the game does for controllers, but only accept our own blocks or a
-    /// target for the mod item in hand, so vanilla interactions aren't taken over.
+    /// The object the player means, with the same one-tile reach as a vanilla machine:
+    /// 1. the tile under a visible cursor (mouse, trackpad or the Deck's stick cursor) when it's within reach;
+    ///    pointing at a big craftable's top half means the block below it;
+    /// 2. else the tile the player faces (or a top half there, if the block itself is next to the player);
+    /// 3. else, on a controller only and only while holding something that goes into one of the 8 tiles
+    ///    around the player (a disk, Battery Pack, fuel or a Link), the nearest block that takes it, facing side first.
+    /// Blocks never answer from two tiles away, and an empty hand never reaches round the player:
+    /// before 2026-11-30 the scan took any of our blocks and top halves, so our blocks felt bigger than the
+    /// machines beside them.
     /// </summary>
-    private static (Vector2 Tile, SObject Obj)? FindTarget(GameLocation location, Vector2 cursorTile)
+    private static (Vector2 Tile, SObject Obj)? FindTarget(GameLocation location, ICursorPosition cursor)
     {
-        foreach (var t in new[] { cursorTile, Game1.player.GetGrabTile() })
-        {
-            if (At(location, t) is { } hit)
-                return hit;
-        }
+        var me = Game1.player.Tile;
+        bool cursorShown = Game1.mouseCursorTransparency > 0 && Game1.wasMouseVisibleThisFrame;
+        // SMAPI's GrabTile is the cursor tile when it's in reach, otherwise the facing tile.
+        if (cursorShown && cursor.GrabTile == cursor.Tile && At(location, cursor.Tile, me, anyReach: true) is { } pointed)
+            return pointed;
+        if (At(location, Game1.player.GetGrabTile(), me, anyReach: false) is { } faced)
+            return faced;
 
         // Only controllers target nearby tiles; a mouse click means the clicked tile.
         if (Game1.lastCursorMotionWasMouse && Game1.mouseCursorTransparency > 0)
             return null;
 
         var held = Game1.player.ActiveObject;
-        var me = Game1.player.Tile;
+        if (!GoesIntoSomething(held))
+            return null;
         var facing = Game1.player.GetGrabTile() - me;
         var around = new List<Vector2>();
         for (int dx = -1; dx <= 1; dx++)
@@ -179,20 +187,54 @@ internal sealed class BlockInteraction
                     around.Add(new Vector2(dx, dy));
         foreach (var d in around.OrderBy(d => Vector2.DistanceSquared(d, facing)))
         {
-            if (At(location, me + d) is { } hit && (BlockIds.KindOf(hit.Obj) != null || (IsOurAttachable(held) && held!.QualifiedItemId.StartsWith("(O)" + Ids.Prefix))))
-                return hit;
+            // Only the block's own tile: a top half here would mean a block two tiles away.
+            if (location.objects.TryGetValue(me + d, out var obj) && Accepts(obj, held!))
+                return (me + d, obj);
         }
         return null;
     }
 
-    private static (Vector2 Tile, SObject Obj)? At(GameLocation location, Vector2 t)
+    /// <summary>Whether a block's tile is next to (or under) the player: the reach of a vanilla machine.</summary>
+    internal static bool InReach(Vector2 tile, Vector2 player) =>
+        System.Math.Abs(tile.X - player.X) <= 1 && System.Math.Abs(tile.Y - player.Y) <= 1;
+
+    /// <summary>
+    /// The object on <paramref name="t"/>, or the big craftable whose top half is <paramref name="t"/>.
+    /// A top half only counts when <paramref name="anyReach"/> (the cursor was on it) or the block itself is in reach.
+    /// </summary>
+    private static (Vector2 Tile, SObject Obj)? At(GameLocation location, Vector2 t, Vector2 player, bool anyReach)
     {
         if (location.objects.TryGetValue(t, out var obj))
             return (t, obj);
         var below = new Vector2(t.X, t.Y + 1);
-        if (location.objects.TryGetValue(below, out obj) && obj.bigCraftable.Value)
+        if (location.objects.TryGetValue(below, out obj) && obj.bigCraftable.Value && (anyReach || InReach(below, player)))
             return (below, obj);
         return null;
+    }
+
+    /// <summary>Held items that are put into or onto a block or machine (not the wrench, wire or the Terminal).</summary>
+    private static bool GoesIntoSomething(SObject? held) => held != null && (
+        DiskStore.IsDisk(held)
+        || held.QualifiedItemId is "(O)" + VanillaIds.BatteryPack or "(O)" + VanillaIds.Coal or "(O)" + VanillaIds.Hardwood
+            or "(O)" + Ids.ChestLink or "(O)" + Ids.MachineLink or "(O)" + Ids.ShippingLink or "(O)" + Ids.PowerFeed);
+
+    /// <summary>Whether <paramref name="obj"/> takes <paramref name="held"/> when used on it.</summary>
+    private static bool Accepts(SObject obj, SObject held)
+    {
+        if (DiskStore.IsDisk(held))
+            return BlockIds.KindOf(obj) == BlockKind.StorageRack;
+        bool linked = obj.modData.ContainsKey(Ids.Data.ChestLink) || obj.modData.ContainsKey(Ids.Data.MachineLink)
+            || obj.modData.ContainsKey(Ids.Data.ShippingLink) || obj.modData.ContainsKey(Ids.Data.PowerFeed);
+        return held.QualifiedItemId switch
+        {
+            "(O)" + VanillaIds.BatteryPack => BlockIds.KindOf(obj) == BlockKind.PowerRack,
+            "(O)" + VanillaIds.Coal or "(O)" + VanillaIds.Hardwood => BlockIds.KindOf(obj) == BlockKind.CoalGenerator,
+            "(O)" + Ids.ChestLink => obj is Chest && obj.QualifiedItemId != MiniShippingBin && !linked,
+            "(O)" + Ids.MachineLink => MachineDriver.IsMachine(obj) && !linked,
+            "(O)" + Ids.ShippingLink => obj.QualifiedItemId == MiniShippingBin && !linked,
+            "(O)" + Ids.PowerFeed => FeedTargets.Contains(obj.QualifiedItemId) && !linked,
+            _ => false,
+        };
     }
 
     /// <summary>Held items this mod puts into or onto things.</summary>
