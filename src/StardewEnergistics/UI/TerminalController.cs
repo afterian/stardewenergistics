@@ -187,7 +187,7 @@ internal sealed class TerminalController
                 Open(location, tile);
             };
             Game1.activeClickableMenu = menu;
-        }, Game1.showRedMessage);
+        }, msg => Game1.showRedMessage(msg));
     }
 
     private void FinishRemoteCraft()
