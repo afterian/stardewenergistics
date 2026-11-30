@@ -196,6 +196,115 @@ internal static class FeatureScenarios
         yield break;
     }
 
+    /// <summary>
+    /// The Terminal's Sort, Show (filter by type) and Group buttons and its search box, clicked like a player:
+    /// orders, filters and headings change, taking items still works while grouped, the controller can reach every
+    /// button, and the player's choice is kept the next time the Terminal opens.
+    /// </summary>
+    public static IEnumerable<object?> TerminalView(SelfTestContext c)
+    {
+        const string Wine = "(O)348", Sardine = "(O)131", Amethyst = "(O)66", Wood = "(O)388", Stone = "(O)390";
+        c.BuildBasicNetwork();
+        c.InsertDisk(c.T(1, 0), c.NewDisk());
+        var term = c.T(3, 0);
+        var storage = c.StorageAt(term)!;
+        foreach (var (id, n) in new[] { (Parsnip, 30), (Wine, 2), (Sardine, 5), (Amethyst, 1), (Wood, 200), (Stone, 60) })
+            c.Check($"stored {n} {id}", storage.Put(ItemRegistry.Create(id, n)) == null);
+
+        var menu = c.OpenTerminal(term) as UI.TerminalMenu;
+        c.Require("Terminal opens", menu != null, Game1.activeClickableMenu?.GetType().Name ?? "no menu");
+        yield return null;
+        string Order() => string.Join(", ", menu!.ShownLayout());
+        string First() => menu!.ShownLayout().FirstOrDefault() ?? "";
+        string Name(string id) => ItemRegistry.Create(id).DisplayName;
+
+        c.CheckEqual("opens A to Z", Name(Amethyst), First(), Order());
+
+        // Sort: A-Z -> Z-A -> most -> fewest -> A-Z; right-click steps back.
+        c.ClickTerminalButton(menu!, "sort");
+        c.CheckEqual("Sort: Z to A", Name(Wood), First(), Order());
+        c.ClickTerminalButton(menu!, "sort");
+        c.CheckEqual("Sort: most first", Name(Wood), First(), Order());
+        c.Check("Sort: most first puts Stone second", menu!.ShownLayout().ElementAtOrDefault(1) == Name(Stone), Order());
+        c.ClickTerminalButton(menu!, "sort");
+        c.CheckEqual("Sort: fewest first", Name(Amethyst), First(), Order());
+        c.ClickTerminalButton(menu!, "sort");
+        c.CheckEqual("Sort cycles back to A to Z", TerminalSort.NameAz, menu!.View.Sort);
+        c.ClickTerminalButton(menu!, "sort", right: true);
+        c.CheckEqual("Sort: right-click steps back", TerminalSort.FewestFirst, menu!.View.Sort);
+        menu!.View = menu.View with { Sort = TerminalSort.NameAz };
+
+        // Show: steps through the types in storage only.
+        var seen = new List<string>();
+        for (int i = 0; i < 12 && menu!.View.Filter != ItemGroup.Fish; i++)
+        {
+            c.ClickTerminalButton(menu, "filter");
+            seen.Add(menu.View.Filter?.ToString() ?? "All");
+        }
+        c.CheckEqual("Show: Fish keeps only the Sardine", Name(Sardine), Order(), string.Join(" > ", seen));
+        c.Check("Show skips types with nothing stored", !seen.Contains(nameof(ItemGroup.ToolsAndGear)), string.Join(" > ", seen));
+        c.Check("a filtered item can't be clicked", !c.ClickStoredItem(menu!, Wood));
+        c.ClickTerminalButton(menu!, "filter", right: true);
+        c.CheckEqual("Show: right-click steps back", (ItemGroup?)ItemGroup.ArtisanGoods, menu!.View.Filter);
+        menu!.View = menu.View with { Filter = null };
+
+        // Group: a heading per type, crops first, and taking items still works.
+        c.ClickTerminalButton(menu!, "group");
+        var layout = menu!.ShownLayout().ToList();
+        c.CheckEqual("Group: crops heading first", "[Crops]", layout.FirstOrDefault(), Order());
+        c.Check("Group: a heading for each type stored", new[] { "[ArtisanGoods]", "[Fish]", "[Minerals]", "[Resources]" }.All(layout.Contains), Order());
+        c.Check("Group: Sardine is under Fish", layout.IndexOf("[Fish]") + 1 == layout.IndexOf(Name(Sardine)), Order());
+        c.Check("Sardine can be clicked while grouped", c.ClickStoredItem(menu!, Sardine, right: true));
+        c.CheckEqual("took one Sardine", 1, c.Carried(Sardine));
+        c.CheckEqual("4 Sardines left stored", 4L, SelfTestContext.Stored(c.StorageAt(term), Sardine));
+        yield return null;
+
+        // Search: type into the box; matches names and the game's category name; right-click clears.
+        var box = c.Helper.Reflection.GetField<StardewValley.Menus.TextBox>(menu!, "search").GetValue();
+        c.ClickTerminalButton(menu!, "search");
+        Game1.textEntry = null; // on a controller the click opens the on-screen keyboard; type straight into the box instead
+        c.Check("clicking the search box selects it", box.Selected);
+        foreach (char ch in "wOOd")
+            box.RecieveTextInput(ch);
+        menu!.update(Game1.currentGameTime);
+        c.CheckEqual("search 'wOOd' finds only Wood", $"[Resources], {Name(Wood)}", Order());
+        box.Text = "artisan";
+        menu.update(Game1.currentGameTime);
+        c.CheckEqual("search matches the category name", $"[ArtisanGoods], {Name(Wine)}", Order());
+        box.Text = "nothing like this";
+        menu.update(Game1.currentGameTime);
+        c.Check("no matches shows no items", menu.ShownLayout().Count == 0, Order());
+        c.ClickTerminalButton(menu, "search", right: true);
+        menu.update(Game1.currentGameTime);
+        c.CheckEqual("right-click clears the search", "", box.Text);
+        c.Check("everything is back", menu.ShownLayout().Contains(Name(Parsnip)), Order());
+
+        // Controller: every new button is on the snap path.
+        string NameOf(int id) => menu.getComponentWithID(id)?.name ?? "none";
+        var grid0 = menu.getComponentWithID(5000);
+        var sort = menu.allClickableComponents.First(b => b.name == "sort");
+        var search = menu.allClickableComponents.First(b => b.name == "search");
+        var filter = menu.allClickableComponents.First(b => b.name == "filter");
+        c.CheckEqual("controller: up from the grid reaches Sort", "sort", NameOf(grid0.upNeighborID));
+        c.CheckEqual("controller: up from Sort reaches the search box", "search", NameOf(sort.upNeighborID));
+        c.CheckEqual("controller: right from Sort reaches Show", "filter", NameOf(sort.rightNeighborID));
+        c.CheckEqual("controller: right from Show reaches Group", "group", NameOf(filter.rightNeighborID));
+        c.CheckEqual("controller: right from search reaches Autocraft", "autocraft", NameOf(search.rightNeighborID));
+
+        // The choice is kept for the next time (opened directly, not through OpenTerminal, which resets it).
+        menu.View = new TerminalViewOptions(TerminalSort.MostFirst, ItemGroup.Resources, Grouped: true);
+        c.CloseMenu();
+        c.StandBeside(term);
+        c.HoldNothing();
+        c.Action(term);
+        var again = Game1.activeClickableMenu as UI.TerminalMenu;
+        c.Require("Terminal reopens", again != null);
+        c.CheckEqual("reopened with the same sort, filter and grouping", new TerminalViewOptions(TerminalSort.MostFirst, ItemGroup.Resources, Grouped: true), again!.View);
+        c.CheckEqual("reopened view: Resources, most first", $"[Resources], {Name(Wood)}, {Name(Stone)}", string.Join(", ", again.ShownLayout()));
+        again.View = TerminalViewOptions.Default;
+        c.CloseMenu();
+    }
+
     /// <summary>The Advanced Crafting Rack's keep-in-stock rule starts a job overnight and tops the item up on the clock.</summary>
     public static IEnumerable<object?> KeepInStock(SelfTestContext c)
     {

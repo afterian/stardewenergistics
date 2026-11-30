@@ -76,6 +76,7 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | network | Core, racks and Terminal on one powered network; spare wire end removal; two Cores stop it |
 | disks | Insert with mouse and controller; empty hand removes the last disk with its ID and contents; rack holds 4 |
 | terminal | Store a stack / one, withdraw a stack / one through the Terminal screen; item leaves the backpack exactly once; no disks gives the item back with the reason |
+| terminal-view | Sort (A-Z, Z-A, most, fewest; right-click steps back), Show (one item type, only types in storage), Group by type (headings, items still clickable), search box (names and category names, right-click clears), controller neighbours for every button, choice kept on reopen |
 | capacity | Kind and item limits refuse with the right reason; withdrawing frees space |
 | targeting | Controller picks a diagonal rack; mouse on an empty tile does nothing; top-half click; Battery Pack with controller X |
 | break-rack | Breaking racks and generators drops disks, batteries and coal |

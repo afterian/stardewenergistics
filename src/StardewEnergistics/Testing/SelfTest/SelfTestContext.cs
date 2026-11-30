@@ -202,10 +202,10 @@ internal sealed partial class SelfTestContext
         return passed;
     }
 
-    public bool CheckEqual<T>(string name, T expected, T actual)
+    public bool CheckEqual<T>(string name, T expected, T actual, string detail = "")
     {
         bool ok = EqualityComparer<T>.Default.Equals(expected, actual);
-        return Check(name, ok, $"expected {expected}, got {actual}");
+        return Check(name, ok, $"expected {expected}, got {actual}" + (detail.Length > 0 ? "; " + detail : ""));
     }
 
     /// <summary>A check whose failure makes the rest of the scenario meaningless.</summary>
@@ -448,6 +448,9 @@ internal sealed partial class SelfTestContext
         StandBeside(tile);
         HoldNothing();
         Action(tile);
+        // Start from the default view (A-Z, everything, not grouped) so a saved choice can't hide what a scenario looks for.
+        if (Game1.activeClickableMenu is UI.TerminalMenu terminal)
+            terminal.View = Core.Storage.TerminalViewOptions.Default;
         return Game1.activeClickableMenu?.GetType().Name == "TerminalMenu" ? Game1.activeClickableMenu : null;
     }
 
@@ -462,28 +465,29 @@ internal sealed partial class SelfTestContext
             menu.receiveLeftClick(at.X, at.Y);
     }
 
-    /// <summary>Clicks the Terminal grid cell showing an item (left = a stack, right = one). False if it isn't shown.</summary>
+    /// <summary>
+    /// Clicks the Terminal grid cell showing an item (left = a stack, right = one), scrolling to it first like a player.
+    /// False if it isn't shown (filtered out, or not stored).
+    /// </summary>
     public bool ClickStoredItem(IClickableMenu menu, string qualifiedId, bool right = false)
     {
-        var shown = Helper.Reflection.GetField<System.Collections.IList>(menu, "shown").GetValue();
-        int scroll = Helper.Reflection.GetField<int>(menu, "scrollRow").GetValue();
-        var grid = Helper.Reflection.GetField<List<ClickableComponent>>(menu, "gridSlots").GetValue();
-        for (int i = 0; i < shown.Count; i++)
-        {
-            var display = (Item)shown[i]!.GetType().GetProperty("Display")!.GetValue(shown[i])!;
-            if (display.QualifiedItemId != qualifiedId)
-                continue;
-            int cell = i - scroll * 12;
-            if (cell < 0 || cell >= grid.Count)
-                return false;
-            var at = grid[cell].bounds.Center;
-            if (right)
-                menu.receiveRightClick(at.X, at.Y);
-            else
-                menu.receiveLeftClick(at.X, at.Y);
-            return true;
-        }
-        return false;
+        if (menu is not UI.TerminalMenu terminal || !terminal.TryShow(i => i.QualifiedItemId == qualifiedId, out var at))
+            return false;
+        if (right)
+            menu.receiveRightClick(at.X, at.Y);
+        else
+            menu.receiveLeftClick(at.X, at.Y);
+        return true;
+    }
+
+    /// <summary>Clicks one of the Terminal's buttons by name ("search", "sort", "filter", "group", "craft", "autocraft").</summary>
+    public void ClickTerminalButton(IClickableMenu menu, string name, bool right = false)
+    {
+        var at = menu.allClickableComponents.First(b => b.name == name).bounds.Center;
+        if (right)
+            menu.receiveRightClick(at.X, at.Y);
+        else
+            menu.receiveLeftClick(at.X, at.Y);
     }
 
     /// <summary>Backpack slot holding an item, or -1.</summary>

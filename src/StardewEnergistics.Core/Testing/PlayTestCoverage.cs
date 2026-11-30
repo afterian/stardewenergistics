@@ -15,7 +15,7 @@ public static class PlayTestCoverage
     /// <summary>Every scenario id the mod's self-test has (kept in step with Scenarios.All by the `coverage` scenario).</summary>
     public static readonly IReadOnlyList<string> ScenarioIds = new[]
     {
-        "coverage", "placement", "wire", "wire-placement", "network", "disks", "terminal", "capacity", "targeting", "break-rack", "chest-link",
+        "coverage", "placement", "wire", "wire-placement", "network", "disks", "terminal", "terminal-view", "capacity", "targeting", "break-rack", "chest-link",
         "power", "power-day", "machine-link", "autocraft", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link",
         "power-feed", "wireless", "keep-stock", "save", "config", "quest", "playthrough", "showcase",
     };
@@ -79,6 +79,7 @@ public static class PlayTestCoverage
         F("disk.insertRemove", "disks in and out with mouse and controller", "disks"),
         F("disk.upgrade", "crafting a disk keeps its ID and contents", "disk-upgrade"),
         F("terminal.storeWithdraw", "store and withdraw stacks and singles", "terminal", "playthrough"),
+        F("terminal.view", "Terminal search (names and categories), sort, filter by item type and group by type; controller reaches every button; the choice is kept", "terminal-view"),
         F("storage.limits", "kind and item limits", "capacity"),
         F("tools.onDisks", "tools stored on disks keep working", "tools"),
         F("storage.anything", "any item goes on a disk: ones with their own state are kept whole and come back identical", "whole-items"),
