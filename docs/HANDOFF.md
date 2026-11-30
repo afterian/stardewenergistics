@@ -97,6 +97,10 @@ The Deck playtest found these, fixed in PRs #19–#32. Manual steps: `docs/testi
 
 The Storage screen has a second button row: Sort, Show (filter by item type) and Group by type, plus a controller-reachable search box (A opens the on-screen keyboard, X clears). Logic in `Core/Storage/TerminalView.cs` (tests in `TerminalViewTests`), scenario `terminal-view`. The menu is 44 px taller (756 px); check it fits on the Deck screen. **Not yet self-tested in game:** `deploy\selftest.bat -Only terminal,terminal-view,playthrough`.
 
+## Multiplayer plan (2026-11-30)
+
+`docs/multiplayer-plan.md` (Proposed, not implemented): separate networks per player (farmhouse, cabins, owned buildings) that join through Ports on the Farm, why a farmhand couldn't craft (mod recipes only come from that player's own Maru letters; online farmhands' Terminals have no Craft/Autocraft), and steps MP1–MP6. Waiting on the user: D1 (shared unlocks vs per-player) and D2 (cable joining shares with a private Port option vs both owners agree).
+
 ## Final review (2026-11-28)
 
 Fixed: machines restart after a Link collects (Crystalarium, Solar Panel, Mushroom Box, tappers, Bee House honey recalculated), full storage leaves output in the machine instead of risking it, Machine Links can run the Processor Press, hovering a disk recipe no longer moves the old disk's contents, picked-up racks/generators/Cores holding state don't stack, the host rebuilds networks when a farmhand changes a block (and peers are told at once), Ports re-check buildings when one is built or moved, outdoor blocks joined by a Port now use the farmhouse's power, the T6 gate (Qi's Walnut Room = 100 Golden Walnuts) can be met, Maru's low-power letter, and the "reach all buildings early" option now works (off by default; in GMCM). In-game checks: `docs/testing/review-fixes.md`.
