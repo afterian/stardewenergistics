@@ -99,6 +99,7 @@ public static class PlayTestCoverage
         F("mp.ownTiers", "multiplayer: each player earns their own tiers from networks they own; old farm-wide tiers shared out once", "mp-progression"),
         F("mp.disks", "multiplayer: farmhand-upgraded disks get their limits on the host; full racks marked for farmhands", "mp-disks"),
         F("mp.terminalCraft", "multiplayer: online farmhands craft and autocraft at a Terminal through the host (checkout, copy of storage)", "mp-craft"),
+        F("mp.portSharing", "multiplayer: players' Ports on one cable join their networks; the wrench makes a Port private", "playthrough"),
         F("progression.gates", "each tier letter waits for its last missing requirement", "playthrough"),
     };
 

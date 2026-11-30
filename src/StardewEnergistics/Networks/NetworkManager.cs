@@ -8,6 +8,7 @@ using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
 using StardewValley.Buildings;
+using StardewValley.Locations;
 using SObject = StardewValley.Object;
 
 namespace StardewEnergistics.Networks;
@@ -272,14 +273,17 @@ internal sealed class NetworkManager
 
         var nodes = new Dictionary<string, LinkNode>();
         var edges = new List<(string, string)>();
+        var ports = new List<PortLink>();
         byId = new Dictionary<string, (LocationNetworks, Network)>();
 
         void AddLocation(LocationNetworks l)
         {
-            bool home = l.Location.NameOrUniqueName == "FarmHouse";
+            // The host's farmhouse leads its group; a farmhand's cabin leads a group without it.
+            bool cabin = l.Location is Cabin;
+            bool home = !cabin && l.Location is FarmHouse;
             foreach (var n in l.Graph.Networks)
             {
-                nodes[n.Id] = new LinkNode(n.Id, n.Working, home);
+                nodes[n.Id] = new LinkNode(n.Id, n.Working, home, cabin);
                 byId[n.Id] = (l, n);
             }
         }
@@ -305,21 +309,25 @@ internal sealed class NetworkManager
                         AddLocation(inside);
                     var target = inside.Graph.Networks.FirstOrDefault(x => x.Working);
                     if (target != null)
-                        edges.Add((n.Id, target.Id));
+                    {
+                        bool shares = !l.ObjectOf(port).modData.ContainsKey(Ids.Data.PortPrivate);
+                        ports.Add(new PortLink(n.Id, target.Id, NetworkOwners.OwnerOf(inside, target), shares));
+                    }
                 }
             }
         }
 
-        // Optional: before Network Ports, every building's network joins the farmhouse's.
+        // Optional: before Network Ports, every building's network joins its owner's home (farmhouse or cabin).
         if (ReachAllBeforePorts)
         {
-            var house = locations.FirstOrDefault(l => l.Location.NameOrUniqueName == "FarmHouse")?.Graph.Networks.FirstOrDefault(x => x.Working);
-            if (house != null)
-            {
-                foreach (var l in locations.Where(l => l.Location.ParentBuilding != null || l.Location.NameOrUniqueName is "Greenhouse" or "Cellar"))
-                    foreach (var n in l.Graph.Networks.Where(x => x.Working))
-                        edges.Add((house.Id, n.Id));
-            }
+            var homes = new Dictionary<long, string>();
+            foreach (var l in locations.Where(l => l.Location is FarmHouse))
+                if (l.Graph.Networks.FirstOrDefault(x => x.Working) is { } h)
+                    homes[NetworkOwners.OwnerOf(l, h)] = h.Id;
+            foreach (var l in locations.Where(l => l.Location is not FarmHouse && (l.Location.ParentBuilding != null || l.Location.NameOrUniqueName is "Greenhouse" or "Cellar")))
+                foreach (var n in l.Graph.Networks.Where(x => x.Working))
+                    if (homes.TryGetValue(NetworkOwners.OwnerOf(l, n), out string? homeId))
+                        edges.Add((homeId, n.Id));
         }
 
         // Island Uplinks: every network with an Uplink joins every other one (Ginger Island ↔ home farm).
@@ -327,7 +335,7 @@ internal sealed class NetworkManager
         for (int i = 1; i < uplinked.Count; i++)
             edges.Add((uplinked[0], uplinked[i]));
 
-        links = new LinkGroups(nodes.Values, edges);
+        links = FarmLinks.Build(nodes.Values, ports, edges, NetworkOwners.Host);
         return links;
     }
 }
