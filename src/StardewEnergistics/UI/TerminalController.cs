@@ -31,14 +31,19 @@ internal sealed class TerminalController
     private readonly TextureRegistry textures;
     private readonly TerminalNet net;
     private readonly CraftingService crafting;
+    private readonly CraftNet craftNet;
+
+    /// <summary>An online farmhand's open crafting page, crafting from its host checkout.</summary>
+    private IClickableMenu? remoteCraftMenu;
 
     private readonly PerScreen<CraftSession?> craftSession = new();
 
     /// <summary>Messages to the host for online farmhands.</summary>
     public TerminalNet Net => net;
 
-    public TerminalController(IModHelper helper, IMonitor monitor, NetworkManager networks, DiskStore disks, PowerService power, TextureRegistry textures, TerminalNet net, CraftingService crafting)
+    public TerminalController(IModHelper helper, IMonitor monitor, NetworkManager networks, DiskStore disks, PowerService power, TextureRegistry textures, TerminalNet net, CraftingService crafting, CraftNet craftNet)
     {
+        this.craftNet = craftNet;
         this.crafting = crafting;
         this.helper = helper;
         this.monitor = monitor;
@@ -89,6 +94,21 @@ internal sealed class TerminalController
 
     private void OpenAutocraft(GameLocation location, Vector2 tile)
     {
+        if (!HasLocalState)
+        {
+            craftNet.AskSnapshot(location, tile, snap =>
+            {
+                if (snap.Error != null)
+                {
+                    Game1.showRedMessage(snap.Error);
+                    return;
+                }
+                var remote = new RemoteAutocraft(craftNet, crafting, location, tile, snap);
+                Game1.activeClickableMenu = new AutocraftMenu(remote.Backend(), helper.Translation) { exitFunction = () => Open(location, tile) };
+            });
+            return;
+        }
+
         if (Resolve(location, tile) is not { } home)
         {
             Game1.showRedMessage(T("terminal.noNetwork"));
@@ -113,6 +133,12 @@ internal sealed class TerminalController
 
     private void OpenCraft(GameLocation location, Vector2 tile)
     {
+        if (!HasLocalState)
+        {
+            OpenRemoteCraft(location, tile);
+            return;
+        }
+
         var resolved = Resolve(location, tile);
         if (resolved == null)
         {
@@ -144,8 +170,36 @@ internal sealed class TerminalController
         Game1.activeClickableMenu = menu;
     }
 
+    /// <summary>An online farmhand crafts from a checkout the host fills with their recipes' ingredients.</summary>
+    private void OpenRemoteCraft(GameLocation location, Vector2 tile)
+    {
+        craftNet.OpenCheckout(location, tile, inventory =>
+        {
+            int w = 800 + IClickableMenu.borderWidth * 2, h = 600 + IClickableMenu.borderWidth * 2;
+            var pos = Utility.getTopLeftPositionForCenteringOnScreen(w, h);
+            var menu = new CraftingPage((int)pos.X, (int)pos.Y, w, h, false, true, new List<IInventory> { inventory });
+            remoteCraftMenu = menu;
+            menu.exitFunction = () =>
+            {
+                FinishRemoteCraft();
+                Open(location, tile);
+            };
+            Game1.activeClickableMenu = menu;
+        }, Game1.showRedMessage);
+    }
+
+    private void FinishRemoteCraft()
+    {
+        if (remoteCraftMenu == null)
+            return;
+        remoteCraftMenu = null;
+        craftNet.CloseCheckout();
+    }
+
     private void OnMenuChanged(object? sender, MenuChangedEventArgs e)
     {
+        if (remoteCraftMenu != null && e.OldMenu == remoteCraftMenu)
+            FinishRemoteCraft();
         // Fallback for a page closed without its exit function (end of day, a forced close).
         if (craftSession.Value is { } s && e.OldMenu == s.Menu)
             FinishCraft();

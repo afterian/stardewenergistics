@@ -285,6 +285,30 @@ internal sealed class NetworkStorage : IStockView
         return temp;
     }
 
+    /// <summary>
+    /// Moves the plain disk items <paramref name="want"/> picks into an inventory (most-stocked first), up to
+    /// <paramref name="maxStacks"/> stacks in it. Used for an online farmhand's crafting checkout.
+    /// </summary>
+    public int ExtractMatching(Inventory into, System.Func<ItemKey, bool> want, int maxStacks)
+    {
+        int moved = 0;
+        foreach (var (key, count) in Disks.All().Where(a => want(a.Key)).OrderByDescending(a => a.Count).ToList())
+        {
+            long left = count;
+            while (left > 0 && into.Count < maxStacks)
+            {
+                int n = (int)System.Math.Min(999, left);
+                var got = Disks.Extract(key, n).Extracted;
+                if (got <= 0)
+                    break;
+                into.Add(StardewItemKeys.Create(key, got));
+                left -= got;
+                moved++;
+            }
+        }
+        return moved;
+    }
+
     /// <summary>Puts everything left in a temporary inventory back. Returns what didn't fit.</summary>
     public List<Item> ReturnFromTemp(IEnumerable<Item?> temp)
     {

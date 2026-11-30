@@ -26,6 +26,7 @@ internal sealed class SelfTestServices
     public DiskStore Disks { get; init; } = null!;
     public PowerService Power { get; init; } = null!;
     public CraftingService Crafting { get; init; } = null!;
+    public Multiplayer.CraftNet CraftNet { get; init; } = null!;
     public MachineLinkService Links { get; init; } = null!;
     public ShippingLinkService Shipping { get; init; } = null!;
     public PowerFeedService Feeds { get; init; } = null!;

@@ -58,7 +58,9 @@ namespace StardewEnergistics
             // Before the other TimeChanged handlers, so the journal sees short autocraft jobs before they finish.
             var guide = new Guide.GuideService(helper, Monitor, config, networks, power, disks, wires, progression);
             guide.Register();
-            var terminal = new TerminalController(helper, Monitor, networks, disks, power, textures, terminalNet, crafting);
+            var craftNet = new CraftNet(helper, Monitor, networks, disks, power, crafting, ModManifest.UniqueID);
+            craftNet.Register();
+            var terminal = new TerminalController(helper, Monitor, networks, disks, power, textures, terminalNet, crafting, craftNet);
             terminal.Register();
 
             var renderer = new WireRenderer(wires, textures, networks, power, config, Monitor);
@@ -108,6 +110,7 @@ namespace StardewEnergistics
                 Disks = disks,
                 Power = power,
                 Crafting = crafting,
+                CraftNet = craftNet,
                 Links = links,
                 Shipping = shipping,
                 Feeds = feeds,
