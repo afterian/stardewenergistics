@@ -42,6 +42,18 @@ Bug: on a controller, a Battery Pack wouldn't go into a Power Rack and Coal woul
 | 4 | Hold a Battery Pack next to a vanilla chest (no rack nearby), press A | Normal game behaviour |
 | 5 | With the mouse, click a rack 1 tile away | Works as before; clicking empty ground does nothing special |
 
+## Block reach matches vanilla machines (Steam Deck playtest, 2026-11-30)
+
+Bug: some blocks answered from further away than the machines beside them. With a controller the mod looked at all 8 tiles around the player for any of our blocks, even with an empty hand or an item the block doesn't take, and a top half counted on every tile, so a block two tiles below the player could answer. Now a block answers from the tile under the cursor (when in reach), the tile in front, or its top half when the block itself is next to the player. The controller still reaches round the player, but only while holding something that goes into a block there (disk into a Storage Rack, Battery Pack into a Power Rack, Coal or Hardwood into a Coal Generator, a Link onto a fitting chest or machine).
+
+| # | Do this (controller) | Expect |
+| --- | --- | --- |
+| 1 | Empty hand, stand diagonally next to a Computer Core or Terminal, facing away, press A | Nothing, like a vanilla Keg there |
+| 2 | Stand two tiles above a Storage Rack, facing down at its top, press A with a disk | Nothing; step down one tile and it goes in |
+| 3 | Hold a Battery Pack diagonally next to a Storage Rack (no Power Rack near), press A | Normal game behaviour, the rack ignores it |
+| 4 | Hold a Battery Pack diagonally next to a Power Rack, press A or X | Battery goes in (as before) |
+| 5 | Mouse: click the top half of a rack right next to you | Works as before |
+
 ## Playtest fixes (2026-11-28)
 
 1. Put a Copper Disk with items on it into a Storage Rack, then break the rack with an axe or pickaxe. The disk pops out. Put it into a rack again: the Terminal shows the same items.

@@ -76,6 +76,7 @@ public static class PlayTestCoverage
         F("wire.pickup", "pickaxe picks wire up", "wire", "heavy-cable"),
         F("wire.hide", "wrench hides and shows wire", "heavy-cable", "playthrough"),
         F("network.join", "blocks join one network; two Cores stop it", "network"),
+        F("blocks.reach", "blocks answer from one tile away like vanilla machines; the controller reaches round only with an item the block takes", "targeting", "disks", "power"),
         F("disk.insertRemove", "disks in and out with mouse and controller", "disks"),
         F("disk.upgrade", "crafting a disk keeps its ID and contents", "disk-upgrade"),
         F("terminal.storeWithdraw", "store and withdraw stacks and singles", "terminal", "playthrough"),

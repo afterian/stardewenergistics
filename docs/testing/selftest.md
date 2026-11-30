@@ -78,7 +78,7 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | terminal | Store a stack / one, withdraw a stack / one through the Terminal screen; item leaves the backpack exactly once; no disks gives the item back with the reason |
 | terminal-view | Sort (A-Z, Z-A, most, fewest; right-click steps back), Show (one item type, only types in storage), Group by type (headings, items still clickable), search box (names and category names, right-click clears), controller neighbours for every button, choice kept on reopen |
 | capacity | Kind and item limits refuse with the right reason; withdrawing frees space |
-| targeting | Controller picks a diagonal rack; mouse on an empty tile does nothing; top-half click; Battery Pack with controller X |
+| targeting | Controller picks a diagonal rack; mouse on an empty tile does nothing; top-half click; Battery Pack with controller X; one-tile reach like vanilla machines (empty hand, wrong item, top half two tiles away) |
 | break-rack | Breaking racks and generators drops disks, batteries and coal |
 | chest-link | Link on, Terminal stores into and takes from the chest, wrench removes and drops the Link |
 | power | No batteries = unpowered; a battery powers it; fuel lifts a morning outage; unconnected Power Rack warns |
