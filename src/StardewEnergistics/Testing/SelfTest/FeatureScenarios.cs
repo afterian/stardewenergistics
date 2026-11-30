@@ -30,12 +30,20 @@ internal static class FeatureScenarios
         var old = new ModConfig { ConfigVersion = 0, TestMode = true, CoalPower = 1 };
         c.Check("a version 0 config is updated", old.Upgrade());
         c.Check("version 0: test mode switched off", !old.TestMode);
-        c.CheckEqual("version 0: Coal moved to 5 power", 5, old.CoalPower);
+        c.CheckEqual("version 0: Coal moved to 20 power (1 to 5, then 4x)", 20, old.CoalPower);
 
         var v1 = new ModConfig { ConfigVersion = 1, TestMode = true, CoalPower = 3 };
         c.Check("a version 1 config is updated", v1.Upgrade());
         c.Check("version 1: test mode switched off", !v1.TestMode);
         c.CheckEqual("version 1: the player's Coal setting kept", 3, v1.CoalPower);
+
+        var v2 = new ModConfig { ConfigVersion = 2, CoalPower = 5 };
+        c.Check("a version 2 config is updated", v2.Upgrade());
+        c.CheckEqual("version 2: the old Coal default 5 becomes 20 (4x longer burn)", 20, v2.CoalPower);
+        var v2Custom = new ModConfig { ConfigVersion = 2, CoalPower = 8 };
+        v2Custom.Upgrade();
+        c.CheckEqual("version 2: a custom Coal setting kept", 8, v2Custom.CoalPower);
+        c.CheckEqual("a new config gives 20 power per Coal", 20, new ModConfig().CoalPower);
 
         var chosen = new ModConfig { ConfigVersion = ModConfig.CurrentVersion, TestMode = true };
         c.Check("test mode switched back on after the update stays on", !chosen.Upgrade() && chosen.TestMode);

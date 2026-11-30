@@ -21,7 +21,7 @@ Fixes from the final code review (after M6). None of these has been tried in the
 
 | # | Do this | Expect |
 | --- | --- | --- |
-| 13 | Load a save whose config.json has `"CoalPower": 1` | It becomes 5 (and `"ConfigVersion": 1`); one Coal adds 5 fuel |
+| 13 | Load a save whose config.json has `"CoalPower": 1` | It becomes 20 (and `"ConfigVersion": 3`); one Coal adds 20 fuel |
 | 14 | Right-click the farm's Shipping Bin holding a Shipping Link | "Link attached to the Shipping Bin…"; the Link is used up |
 | 15 | Run wire from an outdoor Computer Core (with power) to a tile right beside the bin; wrench the bin, add an item with Keep 2; put 10 in storage; sleep | 8 shipped overnight; the shipping summary shows them |
 | 16 | Wrench the bin, press Remove | The Shipping Link drops back |
