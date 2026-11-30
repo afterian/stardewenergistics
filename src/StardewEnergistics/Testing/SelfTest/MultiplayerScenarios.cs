@@ -3,6 +3,8 @@ using System.Linq;
 using StardewEnergistics.Core.Progression;
 using StardewEnergistics.Networks;
 using StardewEnergistics.Progression;
+using StardewEnergistics.Storage;
+using StardewEnergistics.Core.Storage;
 using StardewValley;
 
 namespace StardewEnergistics.Testing.SelfTest;
@@ -71,6 +73,47 @@ internal static class MultiplayerScenarios
             if (legacyBefore != null)
                 farm.modData[Ids.Data.TiersBuilt] = legacyBefore;
         }
+        yield break;
+    }
+
+    /// <summary>
+    /// Disks for online farmhands, who only hold a disk's ID: a disk a farmhand crafted bigger gets its new limits on the
+    /// host the first time the host reads it at the bigger tier, and the host marks full Storage Racks for farmhands' markers.
+    /// </summary>
+    public static IEnumerable<object?> Disks(SelfTestContext c)
+    {
+        c.Step("a disk crafted bigger elsewhere keeps its items and gets the bigger limits");
+        var disk = c.NewDisk();
+        string id = SelfTestContext.DiskIdOf(disk);
+        if (id.Length == 0)
+        {
+            c.S.Disks.ForItem(disk);
+            id = SelfTestContext.DiskIdOf(disk);
+        }
+        var copper = c.S.Disks.Get(id, DiskTier.Copper);
+        long copperMax = copper.Spec.MaxItems;
+        c.S.Disks.Get(id, DiskTier.Copper);
+        c.CheckEqual("reading at the same tier changes nothing", DiskTier.Copper, c.S.Disks.Get(id, DiskTier.Copper).Tier);
+        var iron = c.S.Disks.Get(id, DiskTier.Iron);
+        c.CheckEqual("reading at a bigger tier upgrades the disk", DiskTier.Iron, iron.Tier);
+        c.Check("bigger tier, bigger limit", iron.Spec.MaxItems > copperMax, $"{copperMax} -> {iron.Spec.MaxItems}");
+        c.CheckEqual("reading at a smaller tier never shrinks it", DiskTier.Iron, c.S.Disks.Get(id, DiskTier.Copper).Tier);
+
+        c.Step("the host marks a full Storage Rack for farmhands");
+        var (_, rack, _, _) = c.BuildBasicNetwork();
+        c.InsertDisk(c.T(1, 0), c.NewDisk());
+        var storage = c.StorageAt(c.T(3, 0));
+        c.Require("network storage found", storage != null);
+        var d = storage!.Disks.Disks[0];
+        RackFlags.Update(c.Nets, c.S.Disks);
+        c.Check("not full: no mark", !rack.modData.ContainsKey(Ids.Data.RackFull));
+        for (int i = 0; i < d.Spec.MaxKinds; i++)
+            storage.Put(ItemRegistry.Create(Scenarios.Kinds[i], 1));
+        RackFlags.Update(c.Nets, c.S.Disks);
+        c.Check("kinds full: rack marked", rack.modData.ContainsKey(Ids.Data.RackFull));
+        storage.Take(new ItemKey(Scenarios.Kinds[0], 0), 1);
+        RackFlags.Update(c.Nets, c.S.Disks);
+        c.Check("room again: mark cleared", !rack.modData.ContainsKey(Ids.Data.RackFull));
         yield break;
     }
 }

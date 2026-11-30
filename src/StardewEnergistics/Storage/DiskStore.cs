@@ -69,6 +69,8 @@ internal sealed class DiskStore
     {
         if (!disks.TryGetValue(id, out var contents))
             disks[id] = contents = new DiskContents(new DiskId(id), tier, DiskSpec.For(tier));
+        else if (tier > contents.Tier)
+            contents.Upgrade(tier, DiskSpec.For(tier)); // crafted bigger by a farmhand, whose game doesn't hold the contents
         if (!wholeSynced.Contains(id) && StardewModdingAPI.Context.IsWorldReady)
         {
             wholeSynced.Add(id);

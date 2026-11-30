@@ -34,6 +34,9 @@ internal sealed class TerminalController
 
     private readonly PerScreen<CraftSession?> craftSession = new();
 
+    /// <summary>Messages to the host for online farmhands.</summary>
+    public TerminalNet Net => net;
+
     public TerminalController(IModHelper helper, IMonitor monitor, NetworkManager networks, DiskStore disks, PowerService power, TextureRegistry textures, TerminalNet net, CraftingService crafting)
     {
         this.crafting = crafting;

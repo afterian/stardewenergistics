@@ -380,7 +380,21 @@ internal sealed class BlockInteraction
             RackSlots.ShowFrame(rack, slots.Count);
             Game1.player.reduceActiveItemByOne();
             Game1.playSound("Ship");
-            Hud(DescribeDisk(contents, held!.DisplayName));
+            if (Context.IsMainPlayer || Context.IsSplitScreen)
+                Hud(DescribeDisk(contents, held!.DisplayName));
+            else
+            {
+                // Only the host holds what's on a disk: ask it.
+                string name = held!.DisplayName;
+                terminal.Net.AskDiskInfo(contents.Id.Value, contents.Tier, info => Hud(T("disk.contents", new
+                {
+                    name,
+                    kinds = info.Kinds,
+                    maxKinds = info.MaxKinds < 0 ? "∞" : info.MaxKinds.ToString(),
+                    items = info.Items.ToString("N0"),
+                    maxItems = info.MaxItems.ToString("N0"),
+                })));
+            }
             networks.Invalidate(Game1.currentLocation);
             if (networks.For(location).NetworkAt(tile) is not { Core: not null })
                 Game1.showRedMessage(T("rack.notTouching"));

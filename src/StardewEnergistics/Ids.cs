@@ -62,6 +62,8 @@ namespace StardewEnergistics
             public const string RackDisks = ModDataPrefix + "Disks";
             /// <summary>On a Power Rack: charge of each Battery Pack in slot order, comma-separated.</summary>
             public const string RackCharge = ModDataPrefix + "Charge";
+            /// <summary>On a Storage Rack: set by the host while its network has no room left (for farmhands' markers).</summary>
+            public const string RackFull = ModDataPrefix + "Full";
             /// <summary>On a Coal Generator: fuel loaded, in power units.</summary>
             public const string Fuel = ModDataPrefix + "Fuel";
             /// <summary>On a chest: "1" when a Chest Link is attached.</summary>
