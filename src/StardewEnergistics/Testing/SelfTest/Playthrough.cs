@@ -579,6 +579,20 @@ internal static class Playthrough
         var outside = c.S.Networks.For(farm).NetworkAt(ports[0]);
         var group = outside == null ? null : c.S.Networks.GroupOf(outside);
         c.Check("the Ports join the farm into one group", group is { Members.Count: >= 4, Working: true }, $"group members: {group?.Members.Count ?? 0}");
+
+        // Multiplayer: the wrench makes a Port private (it then joins only its owner's own buildings). Here every
+        // building is the player's own, so the group stays whole; then it's shared again.
+        c.Step("wrench a Port: private, then shared again");
+        var portObj = farm.objects.TryGetValue(ports[0], out var po) ? po : null;
+        c.Require("first Port found", portObj != null);
+        c.StandBeside(ports[0]);
+        c.Hold(O(Ids.NetworkWrench));
+        c.Action(ports[0]);
+        c.Check("wrench makes the Port private", portObj!.modData.ContainsKey(Ids.Data.PortPrivate));
+        var privateGroup = c.S.Networks.For(farm).NetworkAt(ports[0]) is { } pn ? c.S.Networks.GroupOf(pn) : null;
+        c.Check("a private Port still joins its owner's own buildings", privateGroup is { Members.Count: >= 4, Working: true }, $"group members: {privateGroup?.Members.Count ?? 0}");
+        c.Action(ports[0]);
+        c.Check("wrench again shares it", !portObj.modData.ContainsKey(Ids.Data.PortPrivate));
         foreach (object? s in c.GoHome()) yield return s;
 
         c.Remove(PrismaticShard, c.Carried(PrismaticShard));
