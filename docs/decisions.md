@@ -59,3 +59,4 @@ Confirmed decisions log. The full design is in `docs/design-plan.md`; status and
 ## Open
 
 - Installed game and SMAPI versions on PC and Decks.
+- Multiplayer plan (Proposed, 2026-11-30, user asked): each player's buildings hold separate networks that join only through Ports/outdoor cable on the Farm (and Island Uplinks); the host stays authoritative. Open: D1 progression (shared unlocks recommended), D2 joining rule (cable shares, Port can be private, recommended). See `docs/multiplayer-plan.md`. Replaces "one shared farm network" once approved.
