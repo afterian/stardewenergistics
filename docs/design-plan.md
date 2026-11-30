@@ -174,7 +174,7 @@ Single C# SMAPI mod (SMAPI 4.x, .NET 6, Stardew 1.6+). The C# mod injects its ow
 
 **Persistence and multiplayer**
 - Disk contents in the mod's save data (`helper.Data.WriteSaveData`), keyed by disk ID. Block settings in each object's `modData` (survive pick-up). Wire/cable layer + covered flag + colour stored per location in save data.
-- Host-authoritative: the host runs all network logic. Farmhands send requests (take, craft, change settings) via SMAPI multiplayer messages and receive terminal views. One shared farm network for all players.
+- Host-authoritative: the host runs all network logic. Farmhands send requests (take, craft, change settings) via SMAPI multiplayer messages and receive terminal views. Each player's buildings (farmhouse, cabin, buildings they had built) are their own networks; Network Ports of different players on one outdoor cable join them unless a Port is set private. Each player earns their own tiers. Details: `docs/multiplayer-plan.md` (2026-11-30).
 
 **Compatibility**
 - Any machine in `Data/Machines` (including Content Patcher machines) works with Machine Links.

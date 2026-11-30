@@ -142,4 +142,32 @@ internal static class RecipeSource
         }
         return ok;
     }
+
+    /// <summary>Items that are an ingredient of a recipe this farmer knows (by item ID or category).</summary>
+    public static System.Func<ItemKey, bool> IngredientFilter(Farmer farmer, IMonitor? monitor = null)
+    {
+        var ids = new HashSet<string>();
+        var categories = new HashSet<int>();
+        foreach (string name in farmer.craftingRecipes.Keys)
+        {
+            if (!CraftingRecipe.craftingRecipes.ContainsKey(name))
+                continue;
+            try
+            {
+                foreach (string ingredient in new CraftingRecipe(name, false).recipeList.Keys)
+                {
+                    if (int.TryParse(ingredient, out int n) && n < 0)
+                        categories.Add(n);
+                    else
+                        ids.Add(ItemRegistry.QualifyItemId(ingredient) ?? ingredient);
+                }
+            }
+            catch (System.Exception e)
+            {
+                monitor?.Log($"Checkout skipped recipe {name}: {e.Message}", LogLevel.Trace);
+            }
+        }
+        return key => ids.Contains(key.QualifiedId)
+            || categories.Count > 0 && ItemRegistry.GetData(key.QualifiedId) is { } data && categories.Contains(data.Category);
+    }
 }

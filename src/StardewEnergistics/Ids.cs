@@ -94,6 +94,8 @@ namespace StardewEnergistics
             public const string GuideWorld = ModDataPrefix + "GuideWorld";
             /// <summary>On the farm, per player (<c>CraftCheckout/&lt;id&gt;</c>): the Terminal an online farmhand's crafting checkout came from, "location|x|y".</summary>
             public const string CraftCheckout = ModDataPrefix + "CraftCheckout";
+            /// <summary>On a Network Port: set when its building's owner made it private (doesn't join other players' networks).</summary>
+            public const string PortPrivate = ModDataPrefix + "PortPrivate";
             /// <summary>On the farm: tiers built, per player under <c>TiersBuilt/&lt;player ID&gt;</c> (comma-separated tier numbers). The bare key is the old farm-wide list, moved per player on load.</summary>
             public const string TiersBuilt = ModDataPrefix + "TiersBuilt";
             /// <summary>On a player: the Terminal's sort, filter and grouping (TerminalViewOptions.Encode).</summary>

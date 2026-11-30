@@ -162,6 +162,9 @@ internal sealed class WireInput
             var wire = layer?.Get(tile);
             if (layer == null || wire == null)
                 return;
+            // The wrench on a Network Port switches its sharing (BlockInteraction), not the cable's colour under it.
+            if (action && location.objects.TryGetValue(new Vector2(tile.X, tile.Y), out var onTile) && onTile.QualifiedItemId == "(BC)" + Ids.NetworkPort)
+                return;
 
             if (action && wire.Kind == WireKind.Heavy)
             {

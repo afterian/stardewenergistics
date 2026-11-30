@@ -142,7 +142,10 @@ internal sealed class BlockInteraction
                 break;
             case BlockKind.Port:
                 helper.Input.Suppress(e.Button);
-                ShowPort(location, tile, obj);
+                if (IsHeld(Game1.player.ActiveObject, Ids.NetworkWrench))
+                    TogglePortSharing(location, tile, obj);
+                else
+                    ShowPort(location, tile, obj);
                 break;
             case BlockKind.CraftingRack:
                 helper.Input.Suppress(e.Button);
@@ -553,6 +556,34 @@ internal sealed class BlockInteraction
         }
         RackSlots.ShowFrame(port, 1);
         Hud(T("port.linked", new { building = indoors.DisplayName }));
+        Hud(T(port.modData.ContainsKey(Ids.Data.PortPrivate) ? "port.isPrivate" : "port.isShared"));
+    }
+
+    /// <summary>
+    /// The Network Wrench on a Port switches it between sharing with other players' networks on the same cable and
+    /// private. Only the building's owner (or the host) can.
+    /// </summary>
+    private void TogglePortSharing(GameLocation location, Vector2 tile, SObject port)
+    {
+        if (!location.IsOutdoors || NetworkManager.BuildingBeside(location, tile)?.GetIndoors() is not { } indoors)
+        {
+            ShowPort(location, tile, port);
+            return;
+        }
+        long owner = NetworkOwners.OwnerOf(indoors, null);
+        if (!Context.IsMainPlayer && owner != Game1.player.UniqueMultiplayerID)
+        {
+            Game1.showRedMessage(T("port.notYours", new { owner = Game1.getFarmer(owner)?.Name ?? "?" }));
+            return;
+        }
+        bool nowPrivate = !port.modData.ContainsKey(Ids.Data.PortPrivate);
+        if (nowPrivate)
+            port.modData[Ids.Data.PortPrivate] = "1";
+        else
+            port.modData.Remove(Ids.Data.PortPrivate);
+        Game1.playSound("smallSelect");
+        Hud(T(nowPrivate ? "port.madePrivate" : "port.madeShared"));
+        networks.Invalidate(location);
     }
 
     /// <summary>Opens the Terminal of the network here, or of the farmhouse when on the farm.</summary>
@@ -564,11 +595,14 @@ internal sealed class BlockInteraction
             return;
         }
         bool onFarm = location.IsFarm || location.ParentBuilding != null;
-        var home = Game1.getLocationFromName("FarmHouse");
-        if (onFarm && home != null && FirstBlockTile(home) is { } homeTile)
+        // On the farm the Wireless Terminal opens the player's own home network (farmhouse or cabin), else the farmhouse's.
+        foreach (var home in new GameLocation?[] { Utility.getHomeOfFarmer(Game1.player), Game1.getLocationFromName("FarmHouse") })
         {
-            terminal.Open(home, homeTile);
-            return;
+            if (onFarm && home != null && FirstBlockTile(home) is { } homeTile)
+            {
+                terminal.Open(home, homeTile);
+                return;
+            }
         }
         Game1.showRedMessage(T("wireless.none"));
     }

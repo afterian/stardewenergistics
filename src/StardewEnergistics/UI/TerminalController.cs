@@ -153,7 +153,9 @@ internal sealed class TerminalController
         }
 
         var storage = NetworkStorage.For(loc, n, disks);
-        var temp = storage.ExtractToTemp();
+        // Only the player's recipe ingredients leave storage, so another split-screen player can craft at the same time.
+        var temp = new Inventory();
+        storage.ExtractMatching(temp, RecipeSource.IngredientFilter(Game1.player, monitor), int.MaxValue);
         var materials = new List<IInventory> { temp };
         materials.AddRange(storage.Chests.Select(c => (IInventory)c.Items));
 
@@ -185,7 +187,7 @@ internal sealed class TerminalController
                 Open(location, tile);
             };
             Game1.activeClickableMenu = menu;
-        }, Game1.showRedMessage);
+        }, msg => Game1.showRedMessage(msg));
     }
 
     private void FinishRemoteCraft()
