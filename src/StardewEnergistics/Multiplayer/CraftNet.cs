@@ -55,6 +55,12 @@ internal sealed class CraftNet
     private readonly Dictionary<int, Action<object>> pending = new();
     private readonly Dictionary<long, int> returnsDue = new();
 
+    /// <summary>When each open request was sent (farmhand), to say so if the host never answers.</summary>
+    private readonly Dictionary<int, (int Tick, string Type)> askedAt = new();
+
+    /// <summary>How long a farmhand waits before saying the host hasn't answered (the request stays open).</summary>
+    private const int SlowTicks = 60 * 5;
+
     public CraftNet(IModHelper helper, IMonitor monitor, NetworkManager networks, DiskStore disks, PowerService power, CraftingService crafting, string modId)
     {
         this.helper = helper;
@@ -138,10 +144,12 @@ internal sealed class CraftNet
                 ReturnCheckout(player, "crafting page closed");
             }
         };
+        helper.Events.GameLoop.UpdateTicked += (_, _) => WarnIfSlow();
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
         {
             pending.Clear();
             returnsDue.Clear();
+            askedAt.Clear();
         };
     }
 
@@ -151,7 +159,28 @@ internal sealed class CraftNet
     {
         req.Id = ++nextRequest;
         pending[req.Id] = reply;
+        askedAt[req.Id] = (Game1.ticks, type);
+        monitor.Log($"Asked the host: {type} #{req.Id} at {req.Location} ({req.X}, {req.Y}).", LogLevel.Debug);
         helper.Multiplayer.SendMessage(req, type, new[] { modId }, new[] { Game1.MasterPlayer.UniqueMultiplayerID });
+    }
+
+    /// <summary>
+    /// Tells the farmhand once if the host hasn't answered after a few seconds: usually the host runs an older
+    /// Stardew Energistics without these messages, so the Craft button would otherwise seem to do nothing.
+    /// </summary>
+    private void WarnIfSlow()
+    {
+        if (askedAt.Count == 0)
+            return;
+        foreach (var (id, (tick, type)) in askedAt.ToList())
+        {
+            if (Game1.ticks - tick < SlowTicks)
+                continue;
+            askedAt.Remove(id);
+            string? hostVersion = helper.Multiplayer.GetConnectedPlayer(Game1.MasterPlayer.UniqueMultiplayerID)?.GetMod(modId)?.Version?.ToString();
+            Game1.showRedMessage(helper.Translation.Get("mp.hostNoCraft", new { version = hostVersion ?? "?" }));
+            monitor.Log($"The host hasn't answered {type} #{id} after {SlowTicks / 60} seconds (host has Stardew Energistics {hostVersion ?? "missing"}).", LogLevel.Warn);
+        }
     }
 
     private static Request At(GameLocation location, Vector2 tile) =>
@@ -205,6 +234,8 @@ internal sealed class CraftNet
 
     private void Resolve(int id, object reply)
     {
+        askedAt.Remove(id);
+        monitor.Log($"The host answered #{id}.", LogLevel.Debug);
         if (pending.Remove(id, out var callback))
             callback(reply);
     }
@@ -222,7 +253,19 @@ internal sealed class CraftNet
                 case OpenType when Context.IsMainPlayer:
                 {
                     var req = e.ReadAs<Request>();
-                    Send(new Reply { Id = req.Id, Error = HostOpen(req, e.FromPlayerID) }, ReadyType, e.FromPlayerID);
+                    string? error;
+                    try
+                    {
+                        error = HostOpen(req, e.FromPlayerID);
+                    }
+                    catch (Exception ex)
+                    {
+                        // Always answer, so the farmhand's Craft button never just does nothing.
+                        monitor.Log($"Crafting checkout for {e.FromPlayerID} failed: {ex}", LogLevel.Error);
+                        error = T("mp.craftFailed");
+                    }
+                    monitor.Log($"Crafting checkout for {e.FromPlayerID} at {req.Location} ({req.X}, {req.Y}): {error ?? "ready"}.", LogLevel.Debug);
+                    Send(new Reply { Id = req.Id, Error = error }, ReadyType, e.FromPlayerID);
                     break;
                 }
                 case CloseType when Context.IsMainPlayer:
