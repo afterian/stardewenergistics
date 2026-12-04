@@ -29,6 +29,7 @@ internal sealed class SelfTestServices
     public Multiplayer.CraftNet CraftNet { get; init; } = null!;
     public MachineLinkService Links { get; init; } = null!;
     public ShippingLinkService Shipping { get; init; } = null!;
+    public Storage.ChestLinkService ChestLinks { get; init; } = null!;
     public PowerFeedService Feeds { get; init; } = null!;
     public Guide.GuideService Guide { get; init; } = null!;
     public Progression.ProgressionService Progression { get; init; } = null!;

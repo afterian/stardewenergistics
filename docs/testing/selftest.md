@@ -80,7 +80,8 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | capacity | Kind and item limits refuse with the right reason; withdrawing frees space |
 | targeting | Controller picks a diagonal rack; mouse on an empty tile does nothing; top-half click; Battery Pack with controller X; one-tile reach like vanilla machines (empty hand, wrong item, top half two tiles away) |
 | break-rack | Breaking racks and generators drops disks, batteries and coal |
-| chest-link | Link on, Terminal stores into and takes from the chest, wrench removes and drops the Link |
+| chest-link | Link on, Terminal stores into and takes from the chest, wrench opens the settings and Remove drops the Link |
+| chest-modes | Wrench opens Chest Link settings; mode button, backpack item and amount buttons work and save on close; Pull empties a chest (all, or listed items only) into storage; Push tops listed items up to their amount and refills after use; Pull/Push chests aren't storage; a Storage list takes its items before the disks and nothing else |
 | power | No batteries = unpowered; a battery powers it; fuel lifts a morning outage; unconnected Power Rack warns |
 | power-day | Morning power pass takes one day's use (launched only) |
 | machine-link | Unconfigured Link does nothing; configured one loads a Furnace from storage, collects the bar, reloads |

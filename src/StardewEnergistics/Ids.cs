@@ -68,6 +68,8 @@ namespace StardewEnergistics
             public const string Fuel = ModDataPrefix + "Fuel";
             /// <summary>On a chest: "1" when a Chest Link is attached.</summary>
             public const string ChestLink = ModDataPrefix + "ChestLink";
+            /// <summary>On a linked chest: the Chest Link's mode and item list (JSON). Missing = plain storage.</summary>
+            public const string ChestSettings = ModDataPrefix + "ChestSettings";
             /// <summary>On a Computer Core: "1" powered, "0" not.</summary>
             public const string Powered = ModDataPrefix + "Powered";
             /// <summary>On a Computer Core: day the low-power warning was shown for the current drain.</summary>

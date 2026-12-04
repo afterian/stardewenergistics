@@ -16,17 +16,24 @@ namespace StardewEnergistics.Storage;
 internal sealed record StoredRow(ItemKey? Key, Item Display, long Count, Chest? Chest, string? DiskId = null);
 
 /// <summary>
-/// One network's storage: disks in its Storage Racks (rack order), then chests with a Chest Link.
-/// Items go to disks first. Plain items are kept as counts; anything with its own state (enchantments,
-/// flavour, colour, mod data…) is kept whole in the disk's global inventory (see <see cref="DiskStore.WholeItems"/>).
-/// Linked chests take what the disks can't.
+/// One network's storage: disks in its Storage Racks (rack order), then chests with a Chest Link in Storage mode
+/// (Pull and Push chests aren't storage; <see cref="ChestLinkService"/> runs them). Storage chests with an item
+/// list take only those items, and take them before the disks. Otherwise items go to disks first.
+/// Plain items are kept as counts; anything with its own state (enchantments, flavour, colour, mod data…) is kept
+/// whole in the disk's global inventory (see <see cref="DiskStore.WholeItems"/>). Unlisted Storage chests take what
+/// the disks can't.
 /// </summary>
 internal sealed class NetworkStorage : IStockView
 {
-    private NetworkStorage(StorageIndex disks, IReadOnlyList<Chest> chests)
+    private readonly Dictionary<object, ChestLinkSettings> chestSettings;
+
+    private NetworkStorage(StorageIndex disks, List<(Chest Chest, ChestLinkSettings Settings)> chests)
     {
         Disks = disks;
-        Chests = chests;
+        chestSettings = new Dictionary<object, ChestLinkSettings>(ReferenceEqualityComparer.Instance);
+        foreach (var (chest, settings) in chests)
+            chestSettings[chest] = settings;
+        Chests = chests.Select(c => c.Chest).Distinct().ToList();
     }
 
     public StorageIndex Disks { get; }
@@ -37,7 +44,7 @@ internal sealed class NetworkStorage : IStockView
     public static NetworkStorage For(LocationNetworks loc, Network network, DiskStore store)
     {
         var contents = new List<DiskContents>();
-        var chests = new List<Chest>();
+        var chests = new List<(Chest, ChestLinkSettings)>();
         foreach (var (mloc, mn) in loc.Manager.Members(loc, network))
             Collect(mloc, mn, store, contents, chests);
         return new NetworkStorage(new StorageIndex(contents), chests);
@@ -47,12 +54,12 @@ internal sealed class NetworkStorage : IStockView
     public static NetworkStorage ForOne(LocationNetworks loc, Network network, DiskStore store)
     {
         var contents = new List<DiskContents>();
-        var chests = new List<Chest>();
+        var chests = new List<(Chest, ChestLinkSettings)>();
         Collect(loc, network, store, contents, chests);
         return new NetworkStorage(new StorageIndex(contents), chests);
     }
 
-    private static void Collect(LocationNetworks loc, Network network, DiskStore store, List<DiskContents> contents, List<Chest> chests)
+    private static void Collect(LocationNetworks loc, Network network, DiskStore store, List<DiskContents> contents, List<(Chest, ChestLinkSettings)> chests)
     {
         foreach (var rack in loc.ObjectsOf(network, BlockKind.StorageRack))
         {
@@ -64,7 +71,12 @@ internal sealed class NetworkStorage : IStockView
             }
         }
 
-        chests.AddRange(loc.ObjectsOf(network, BlockKind.ChestLink).OfType<Chest>());
+        foreach (var chest in loc.ObjectsOf(network, BlockKind.ChestLink).OfType<Chest>())
+        {
+            var settings = ChestLinkService.SettingsOf(chest.modData);
+            if (settings.Mode == ChestMode.Storage)
+                chests.Add((chest, settings));
+        }
     }
 
     public int KindsStored => Disks.All().Select(a => a.Key.QualifiedId)
@@ -95,6 +107,15 @@ internal sealed class NetworkStorage : IStockView
     /// <summary>Stores an item stack. Returns what didn't fit (null if everything was stored).</summary>
     public Item? Put(Item item)
     {
+        // Storage chests listing this item take it first.
+        foreach (var chest in Chests.Where(c => chestSettings[c].Filter.Count > 0 && chestSettings[c].Lists(item.QualifiedItemId)))
+        {
+            var left = chest.addItem(item);
+            if (left == null)
+                return null;
+            item = left;
+        }
+
         if (StardewItemKeys.TryGetKey(item, out var key))
         {
             var r = Disks.Insert(key, item.Stack);
@@ -115,7 +136,7 @@ internal sealed class NetworkStorage : IStockView
             item = rest;
         }
 
-        foreach (var chest in Chests)
+        foreach (var chest in Chests.Where(c => chestSettings[c].Filter.Count == 0))
         {
             var left = chest.addItem(item);
             if (left == null)

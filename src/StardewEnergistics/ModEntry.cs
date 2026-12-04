@@ -74,9 +74,11 @@ namespace StardewEnergistics
 
             var links = new MachineLinkService(Monitor, networks, disks, power);
             var shipping = new ShippingLinkService(helper, Monitor, networks, disks, power);
+            var chestLinks = new ChestLinkService(Monitor, networks, disks, power);
             helper.Events.GameLoop.TimeChanged += (_, _) =>
             {
                 links.OnTimeChanged();
+                chestLinks.OnTimeChanged();
                 crafting.OnTimeChanged();
                 feeds.OnTimeChanged();
                 RackFlags.UpdateAll(networks, disks);
@@ -113,6 +115,7 @@ namespace StardewEnergistics
                 CraftNet = craftNet,
                 Links = links,
                 Shipping = shipping,
+                ChestLinks = chestLinks,
                 Feeds = feeds,
                 Guide = guide,
                 Progression = progression,

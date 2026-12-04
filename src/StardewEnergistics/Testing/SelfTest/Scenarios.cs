@@ -57,7 +57,8 @@ internal static class Scenarios
         new("capacity", "Disk kind and item limits; space frees on withdraw", Capacity),
         new("targeting", "Controller targeting and big-craftable top halves", Targeting),
         new("break-rack", "Breaking racks and generators drops their contents", BreakRack),
-        new("chest-link", "Chest Link on, storage overflow, wrench off", ChestLink),
+        new("chest-link", "Chest Link on, storage overflow, wrench settings take it off", ChestLink),
+        new("chest-modes", "Chest Link settings: Pull empties a chest into storage, Push keeps it stocked, a Storage list takes its items first", ChestModes),
         new("power", "Unpowered networks, batteries, fuel and recheck", Power),
         new("power-day", "A morning power pass drains batteries", PowerDay, ThrowawayOnly: true),
         new("machine-link", "Machine Link feeds a Furnace from storage", MachineLink),
@@ -518,14 +519,103 @@ internal static class Scenarios
         c.CheckEqual("chest is empty again", 0, chest.Items.Count(i => i != null));
         c.CloseMenu();
 
-        // Wrench takes the Link off and drops it.
+        // The wrench opens the Chest Link settings; their Remove button takes the Link off and drops it.
         c.StandBeside(chestTile);
         c.Hold(O(Ids.NetworkWrench));
         c.Action(chestTile);
+        c.Require("wrench: Chest Link settings open", Game1.activeClickableMenu is UI.ChestLinkMenu, Game1.activeClickableMenu?.GetType().Name ?? "no menu");
+        c.ClickTerminalButton(Game1.activeClickableMenu!, "remove");
+        c.Check("wrench: settings closed", Game1.activeClickableMenu == null);
+        c.CloseMenu();
         c.Check("wrench: Link removed", !chest.modData.ContainsKey(Ids.Data.ChestLink));
         yield return Wait.Ticks(1);
         c.CheckEqual("wrench: Link dropped", 1, c.Debris().Count(d => d.QualifiedItemId == O(Ids.ChestLink)));
         c.CheckEqual("network no longer has the chest", 0, c.StorageAt(c.T(3, 0))?.Chests.Count ?? -1);
+    }
+
+    private static IEnumerable<object?> ChestModes(SelfTestContext c)
+    {
+        c.BuildBasicNetwork();
+        c.InsertDisk(c.T(1, 0), c.NewDisk());
+        var chestTile = c.T(4, 0);
+        var chest = c.Place(ChestQ, chestTile) as Chest;
+        c.Require("a chest is placed", chest != null);
+        c.StandBeside(chestTile);
+        c.Hold(O(Ids.ChestLink));
+        c.Action(chestTile);
+        c.Require("Chest Link attached", chest!.modData.ContainsKey(Ids.Data.ChestLink));
+        c.CheckEqual("a new Link is plain storage", ChestMode.Storage, ChestLinkService.SettingsOf(chest.modData).Mode);
+
+        // Settings screen, as a player: wrench, mode button, an item from the backpack, the amount buttons.
+        c.Player.Items[3] = ItemRegistry.Create(CopperOre, 1);
+        c.Hold(O(Ids.NetworkWrench));
+        c.Action(chestTile);
+        var menu = Game1.activeClickableMenu as UI.ChestLinkMenu;
+        c.Require("wrench opens the Chest Link settings", menu != null, Game1.activeClickableMenu?.GetType().Name ?? "no menu");
+        c.ClickTerminalButton(menu!, "mode");
+        c.CheckEqual("mode button: Pull", ChestMode.Pull, menu!.Current.Mode);
+        c.ClickTerminalButton(menu, "mode");
+        c.CheckEqual("mode button: Push", ChestMode.Push, menu.Current.Mode);
+        c.ClickInventorySlot(menu, 3);
+        c.CheckEqual("backpack item added to the list", CopperOre, menu.Current.Filter.FirstOrDefault()?.QualifiedId ?? "none");
+        c.CheckEqual("Push starts at a full stack", 999, menu.Current.Filter.FirstOrDefault()?.Amount ?? -1);
+        c.ClickTerminalButton(menu, "less0", right: true);
+        c.CheckEqual("X / right-click on - takes 10", 989, menu.Current.Filter.FirstOrDefault()?.Amount ?? -1);
+        c.ClickInventorySlot(menu, 3);
+        c.CheckEqual("the same item isn't listed twice", 1, menu.Current.Filter.Count);
+        c.CloseMenu();
+        var saved = ChestLinkService.SettingsOf(chest.modData);
+        c.Check("settings saved on close", saved.Mode == ChestMode.Push && saved.Filter.Count == 1 && saved.Filter[0].Amount == 989,
+            $"{saved.Mode}, {saved.Filter.Count} items");
+        c.Player.Items[3] = null;
+        yield return null;
+
+        // Pull, no list: everything leaves the chest for the disk. A Pull chest isn't storage itself.
+        ChestLinkService.SetSettings(chest.modData, new ChestLinkSettings(ChestMode.Pull, Array.Empty<ChestFilterRule>()));
+        c.CheckEqual("a Pull chest isn't storage", 0, c.StorageAt(c.T(3, 0))?.Chests.Count ?? -1);
+        chest.addItem(ItemRegistry.Create(Stone, 30));
+        chest.addItem(ItemRegistry.Create(CopperOre, 5));
+        c.S.ChestLinks.OnTimeChanged();
+        var storage = c.StorageAt(c.T(3, 0))!;
+        c.CheckEqual("Pull: Stone onto the disk", 30L, SelfTestContext.Stored(storage, Stone));
+        c.CheckEqual("Pull: ore onto the disk", 5L, SelfTestContext.Stored(storage, CopperOre));
+        c.CheckEqual("Pull: chest emptied", 0, chest.Items.Count(i => i != null));
+
+        // Pull with a list: only the listed item.
+        ChestLinkService.SetSettings(chest.modData, new ChestLinkSettings(ChestMode.Pull, new[] { new ChestFilterRule(Stone, 0) }));
+        chest.addItem(ItemRegistry.Create(Stone, 10));
+        chest.addItem(ItemRegistry.Create(Wood, 4));
+        c.S.ChestLinks.OnTimeChanged();
+        storage = c.StorageAt(c.T(3, 0))!;
+        c.CheckEqual("Pull list: Stone pulled", 40L, SelfTestContext.Stored(storage, Stone));
+        c.CheckEqual("Pull list: Wood left in the chest", 4, chest.Items.Where(i => i?.QualifiedItemId == Wood).Sum(i => i!.Stack));
+        chest.Items.Clear();
+
+        // Push: keep 25 Stone in the chest, and no more.
+        ChestLinkService.SetSettings(chest.modData, new ChestLinkSettings(ChestMode.Push, new[] { new ChestFilterRule(Stone, 25) }));
+        c.S.ChestLinks.OnTimeChanged();
+        c.S.ChestLinks.OnTimeChanged();
+        storage = c.StorageAt(c.T(3, 0))!;
+        c.CheckEqual("Push: chest topped up to 25", 25, chest.Items.Where(i => i?.QualifiedItemId == Stone).Sum(i => i!.Stack));
+        c.CheckEqual("Push: taken from the disk", 15L, SelfTestContext.Stored(storage, Stone));
+        c.CheckEqual("a Push chest isn't storage", 0, storage.Chests.Count);
+        // A player takes some out: the next pass tops it up again.
+        chest.Items.First(i => i?.QualifiedItemId == Stone)!.Stack -= 10;
+        c.S.ChestLinks.OnTimeChanged();
+        c.CheckEqual("Push: refilled after use", 25, chest.Items.Where(i => i?.QualifiedItemId == Stone).Sum(i => i!.Stack));
+        yield return null;
+
+        // Storage with a list: listed items go into the chest before the disks; others go to the disks.
+        ChestLinkService.SetSettings(chest.modData, new ChestLinkSettings(ChestMode.Storage, new[] { new ChestFilterRule(Stone, 0) }));
+        storage = c.StorageAt(c.T(3, 0))!;
+        c.CheckEqual("a Storage chest is storage again", 1, storage.Chests.Count);
+        long diskStone = storage.Disks.Count(new ItemKey(Stone, 0));
+        c.Check("Storage list: Stone goes to the chest", storage.Put(ItemRegistry.Create(Stone, 5)) == null);
+        c.CheckEqual("Storage list: chest got the Stone", 30, chest.Items.Where(i => i?.QualifiedItemId == Stone).Sum(i => i!.Stack));
+        c.CheckEqual("Storage list: disk Stone unchanged", diskStone, storage.Disks.Count(new ItemKey(Stone, 0)));
+        c.Check("Storage list: Wood stored", storage.Put(ItemRegistry.Create(Wood, 3)) == null);
+        c.CheckEqual("Storage list: Wood on the disk, not the chest", 0, chest.Items.Count(i => i?.QualifiedItemId == Wood));
+        c.CheckEqual("Storage list: Wood counted", 3L, SelfTestContext.Stored(c.StorageAt(c.T(3, 0)), Wood));
     }
 
     private static IEnumerable<object?> Power(SelfTestContext c)

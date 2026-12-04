@@ -84,7 +84,11 @@ A first network is a Computer Core in the player home, then a sub computer for e
 - **Disks** go in Storage Racks (4 per rack): Copper, Iron, Gold, Iridium, Prismatic. Each shows kinds and items, e.g. "Gold Disk: 63 kinds, 32,000 items".
 - **Quality and flavour don't use extra kinds.** All Parsnips are one kind; all Jellies are one kind. The terminal still lists each quality and flavour as its own row.
 - Tools, rings and weapons are stored whole and count one kind each.
-- **Chest Link** on any chest, fridge or Junimo Chest adds it to storage, so existing chests keep working.
+- **Chest Link** on any chest, fridge or Junimo Chest adds it to storage, so existing chests keep working. The Network Wrench opens its settings (2026-12-04):
+  - **Storage** (default): part of network storage. With an item list it takes only those items, before the disks (a sorting chest).
+  - **Pull**: every 10 minutes the network empties the chest into storage (everything, or only listed items). A drop-off chest.
+  - **Push**: every 10 minutes the network tops the chest up to each listed item's amount. A supply chest beside a workbench or kitchen.
+  - Pull and Push chests aren't part of storage and only run while the network has power.
 
 ### Machines (configured, never automatic)
 

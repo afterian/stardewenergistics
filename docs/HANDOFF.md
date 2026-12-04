@@ -93,6 +93,10 @@ The Deck playtest found these, fixed in PRs #19–#32. Manual steps: `docs/testi
 - Test mode is off by default; old configs on the Decks switch off once (turn it back on in the mod settings). Self-test launches turn it on. **Not yet self-tested in game:** `deploy\selftest.bat -Only config`.
 - Faster early game: no iron or Battery Packs before T3, Copper Processors take 2 hours from Copper Bar + Quartz, T2 needs 5 of them (see `docs/decisions.md`). **Not yet self-tested in game:** `deploy\selftest.bat -Only press,quest,playthrough`.
 
+## Chest Link settings (2026-12-04)
+
+The Network Wrench on a linked chest opens its settings (`UI/ChestLinkMenu.cs`): Storage (default; an item list makes it take only those, before disks), Pull (empties the chest into storage every 10 minutes) or Push (keeps listed items stocked at set amounts). Runs in `Storage/ChestLinkService.cs` on the host; logic and save format in Core (`ChestLinkSettings`, `ChestLinkSettingsCodec`, tests in `ChestLinkTests`); scenario `chest-modes`. Remove is now a button on that screen. **Not yet self-tested in game:** `deploy\selftest.bat -Only chest-link,chest-modes,terminal,playthrough`.
+
 ## Terminal view (2026-11-30)
 
 The Storage screen has a second button row: Sort, Show (filter by item type) and Group by type, plus a controller-reachable search box (A opens the on-screen keyboard, X clears). Logic in `Core/Storage/TerminalView.cs` (tests in `TerminalViewTests`), scenario `terminal-view`. The menu is 44 px taller (756 px); check it fits on the Deck screen. **Not yet self-tested in game:** `deploy\selftest.bat -Only terminal,terminal-view,playthrough`.

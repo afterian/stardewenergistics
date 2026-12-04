@@ -30,7 +30,7 @@ internal sealed class BlockDrops
     {
         Ids.Data.RackDisks, Ids.Data.RackCharge, Ids.Data.Fuel, Ids.Data.Jobs,
         Ids.Data.ChestLink, Ids.Data.MachineLink, Ids.Data.ShippingLink, Ids.Data.PowerFeed,
-        Ids.Data.LinkSettings, Ids.Data.LinkState, Ids.Data.ForJob,
+        Ids.Data.LinkSettings, Ids.Data.LinkState, Ids.Data.ForJob, Ids.Data.ChestSettings,
     };
 
     /// <summary>Dropped items to clean on the next tick, in case the game makes the debris after this event.</summary>
