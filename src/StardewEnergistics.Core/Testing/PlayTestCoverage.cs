@@ -15,7 +15,7 @@ public static class PlayTestCoverage
     /// <summary>Every scenario id the mod's self-test has (kept in step with Scenarios.All by the `coverage` scenario).</summary>
     public static readonly IReadOnlyList<string> ScenarioIds = new[]
     {
-        "coverage", "placement", "wire", "wire-placement", "network", "disks", "terminal", "terminal-view", "capacity", "targeting", "break-rack", "chest-link",
+        "coverage", "placement", "wire", "wire-placement", "network", "disks", "terminal", "terminal-view", "capacity", "targeting", "break-rack", "chest-link", "chest-modes",
         "power", "power-day", "machine-link", "autocraft", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link",
         "power-feed", "wireless", "keep-stock", "mp-progression", "mp-disks", "mp-craft", "save", "config", "quest", "playthrough", "showcase",
     };
@@ -45,7 +45,7 @@ public static class PlayTestCoverage
         F("item:PowerRack", "Power Rack holds Battery Packs", "power", "playthrough"),
         F("item:CoalGenerator", "Coal Generator burns fuel", "power", "playthrough"),
         F("item:NetworkTerminal", "Terminal screen stores and withdraws", "terminal", "playthrough"),
-        F("item:ChestLink", "Chest Link puts a chest on the network", "chest-link", "playthrough"),
+        F("item:ChestLink", "Chest Link puts a chest on the network", "chest-link", "chest-modes", "playthrough"),
         F("item:CopperDisk", "Copper Disk storage and limits", "disks", "capacity", "playthrough"),
         F("item:IronDisk", "Iron Disk crafted from a Copper Disk", "disk-upgrade", "playthrough"),
         F("item:GoldDisk", "Gold Disk crafted from an Iron Disk", "playthrough"),
@@ -81,6 +81,7 @@ public static class PlayTestCoverage
         F("disk.upgrade", "crafting a disk keeps its ID and contents", "disk-upgrade"),
         F("terminal.storeWithdraw", "store and withdraw stacks and singles", "terminal", "playthrough"),
         F("terminal.view", "Terminal search (names and categories), sort, filter by item type and group by type; controller reaches every button; the choice is kept", "terminal-view"),
+        F("chestLink.modes", "Chest Link settings (wrench): Storage with an item list takes those first, Pull empties a chest into storage, Push keeps listed items stocked; mode, list and amounts by mouse and controller", "chest-modes"),
         F("storage.limits", "kind and item limits", "capacity"),
         F("tools.onDisks", "tools stored on disks keep working", "tools"),
         F("storage.anything", "any item goes on a disk: ones with their own state are kept whole and come back identical", "whole-items"),

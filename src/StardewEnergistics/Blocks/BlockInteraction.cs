@@ -21,8 +21,8 @@ namespace StardewEnergistics.Blocks;
 /// <summary>
 /// Right-click (action button) on network blocks:
 /// Storage Rack takes/gives disks, Power Rack takes Battery Packs, Coal Generator takes fuel,
-/// Core shows network status, Terminal opens its menu. A Chest Link is attached by using it on a chest
-/// and removed with the Network Wrench.
+/// Core shows network status, Terminal opens its menu. A Chest Link is attached by using it on a chest;
+/// the Network Wrench opens its settings (Storage, Pull or Push, item list, take it off).
 /// </summary>
 internal sealed class BlockInteraction
 {
@@ -108,11 +108,7 @@ internal sealed class BlockInteraction
             else if (held?.QualifiedItemId == "(O)" + Ids.NetworkWrench && chest.modData.ContainsKey(Ids.Data.ChestLink))
             {
                 helper.Input.Suppress(e.Button);
-                chest.modData.Remove(Ids.Data.ChestLink);
-                Game1.createItemDebris(ItemRegistry.Create("(O)" + Ids.ChestLink), tile * 64 + new Vector2(32, 32), -1, location);
-                networks.Invalidate(location);
-                Game1.playSound("hammer");
-                Hud(T("chestLink.removed"));
+                OpenChestSettings(location, tile, chest);
             }
             return;
         }
@@ -364,6 +360,27 @@ internal sealed class BlockInteraction
                 networks.Invalidate(location);
                 Game1.playSound("hammer");
                 Hud(T("link.removed"));
+            });
+    }
+
+    /// <summary>The Chest Link settings screen: mode (Storage, Pull, Push), item list, and taking the Link off.</summary>
+    private void OpenChestSettings(GameLocation location, Vector2 tile, Chest chest)
+    {
+        Game1.activeClickableMenu = new ChestLinkMenu(
+            helper.Translation, textures.Get, chest.modData, ChestLinkService.SettingsOf(chest.modData),
+            onSave: (target, settings) =>
+            {
+                ChestLinkService.SetSettings(target, settings);
+                networks.Invalidate(location);
+            },
+            onRemove: target =>
+            {
+                target.Remove(Ids.Data.ChestLink);
+                target.Remove(Ids.Data.ChestSettings);
+                Game1.createItemDebris(ItemRegistry.Create("(O)" + Ids.ChestLink), tile * 64 + new Vector2(32, 32), -1, location);
+                networks.Invalidate(location);
+                Game1.playSound("hammer");
+                Hud(T("chestLink.removed"));
             });
     }
 
