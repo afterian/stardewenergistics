@@ -214,10 +214,14 @@ player (it's what Junimo Chests use):
    `afterian.StardewEnergistics_Craft_<playerId>` with the game's global-inventory mutex, and moves into it **only
    ingredients of recipes that player knows** (the host has every `Farmer`), capped at about 300 stacks so the sync
    stays small. Items from linked chests come too.
-3. Host replies `CraftReady`. The farmhand opens `CraftingPage` with that inventory as its only container.
+3. Host replies `CraftReady` with how many stacks it put in. The farmhand waits until its synced copy of the
+   checkout has them (the reply can arrive before the game syncs the items, or the first time the inventory
+   itself; up to 3 seconds), then opens `CraftingPage` with that inventory as its only container.
    Crafting uses up ingredients from it; the game syncs the change to the host.
-4. Close → `CraftClose`. The host returns what's left to storage (leftovers that don't fit go into the farmhand's
-   backpack by a `Give` reply, then on the ground at their feet as a last resort).
+4. Close → `CraftClose`. Half a second later (so the last crafts have synced) the host returns what's left to
+   storage (leftovers that don't fit go into the farmhand's backpack by a `Give` reply, then on the ground at their
+   feet as a last resort). Opening again before then cancels that late return (it used to empty the new checkout
+   while the page was open: "items aren't there, but trying again works"; fixed 2026-12-04, `CheckoutReturns`).
 5. **Safety net on the host:** returns every checkout inventory to storage on `PeerDisconnected`, on `DayEnding`
    (before save), on `SaveLoaded` (anything left from a crash), and if a checkout is older than one in-game day.
 
