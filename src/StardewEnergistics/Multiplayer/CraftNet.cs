@@ -53,7 +53,13 @@ internal sealed class CraftNet
 
     private int nextRequest;
     private readonly Dictionary<int, Action<object>> pending = new();
-    private readonly Dictionary<long, int> returnsDue = new();
+    private readonly CheckoutReturns returnsDue = new(ReturnDelayTicks);
+
+    /// <summary>Farmhand: a checkout the host filled, waiting for the game to sync its items before the page opens.</summary>
+    private (long Player, int Stacks, int Since, Action<Inventory> Ready)? syncWait;
+
+    /// <summary>Longest a farmhand waits for the checkout to sync before opening the page anyway.</summary>
+    private const int MaxSyncWaitTicks = 60 * 3;
 
     /// <summary>When each open request was sent (farmhand), to say so if the host never answers.</summary>
     private readonly Dictionary<int, (int Tick, string Type)> askedAt = new();
@@ -89,6 +95,8 @@ internal sealed class CraftNet
         public int Id { get; set; }
         /// <summary>Null when it worked, else the reason to show.</summary>
         public string? Error { get; set; }
+        /// <summary>Crafting checkout: stacks the host put in, so the farmhand can wait for them to sync.</summary>
+        public int Stacks { get; set; }
     }
 
     public sealed class RowDto
@@ -134,22 +142,17 @@ internal sealed class CraftNet
         };
         helper.Events.GameLoop.UpdateTicked += (_, _) =>
         {
-            if (returnsDue.Count == 0)
-                return;
-            foreach (var (player, due) in returnsDue.ToList())
-            {
-                if (Game1.ticks < due)
-                    continue;
-                returnsDue.Remove(player);
+            foreach (long player in returnsDue.TakeDue(Game1.ticks))
                 ReturnCheckout(player, "crafting page closed");
-            }
         };
         helper.Events.GameLoop.UpdateTicked += (_, _) => WarnIfSlow();
+        helper.Events.GameLoop.UpdateTicked += (_, _) => OpenWhenSynced();
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
         {
             pending.Clear();
             returnsDue.Clear();
             askedAt.Clear();
+            syncWait = null;
         };
     }
 
@@ -194,10 +197,40 @@ internal sealed class CraftNet
         {
             var r = (Reply)reply;
             if (r.Error != null)
+            {
                 failed(r.Error);
-            else
-                ready(Checkout(me));
+                return;
+            }
+            // The answer can arrive before the checkout's items have synced; open once they're here.
+            syncWait = (me, r.Stacks, Game1.ticks, ready);
+            OpenWhenSynced();
         });
+    }
+
+    /// <summary>Stacks in this player's synced checkout, or null if the game hasn't synced it yet (farmhand).</summary>
+    private static int? SyncedStacks(long player)
+    {
+        var all = Game1.player.team.globalInventories;
+        string id = CheckoutId(player);
+        return all.ContainsKey(id) && all[id] is { } inv ? inv.Count(i => i != null) : null;
+    }
+
+    /// <summary>Opens the waiting crafting page once its checkout has synced (or after waiting long enough).</summary>
+    private void OpenWhenSynced()
+    {
+        if (syncWait is not { } w)
+            return;
+        int? synced = SyncedStacks(w.Player);
+        int waited = Game1.ticks - w.Since;
+        if (!CheckoutSync.Ready(synced, w.Stacks, waited, MaxSyncWaitTicks))
+            return;
+        syncWait = null;
+        if (synced == null || synced < w.Stacks)
+            monitor.Log($"Crafting checkout hadn't fully synced after {waited} ticks ({synced?.ToString() ?? "none"} of {w.Stacks} stacks); opening anyway.", LogLevel.Warn);
+        else
+            monitor.Log($"Crafting checkout synced after {waited} ticks ({synced} stacks).", LogLevel.Trace);
+        // Only now is the synced checkout certain to exist; creating it earlier made a local copy the host never fills.
+        w.Ready(Checkout(w.Player));
     }
 
     /// <summary>The crafting page closed: the host puts the rest back.</summary>
@@ -254,9 +287,10 @@ internal sealed class CraftNet
                 {
                     var req = e.ReadAs<Request>();
                     string? error;
+                    int stacks = 0;
                     try
                     {
-                        error = HostOpen(req, e.FromPlayerID);
+                        error = HostOpen(req, e.FromPlayerID, out stacks);
                     }
                     catch (Exception ex)
                     {
@@ -265,11 +299,11 @@ internal sealed class CraftNet
                         error = T("mp.craftFailed");
                     }
                     monitor.Log($"Crafting checkout for {e.FromPlayerID} at {req.Location} ({req.X}, {req.Y}): {error ?? "ready"}.", LogLevel.Debug);
-                    Send(new Reply { Id = req.Id, Error = error }, ReadyType, e.FromPlayerID);
+                    Send(new Reply { Id = req.Id, Error = error, Stacks = stacks }, ReadyType, e.FromPlayerID);
                     break;
                 }
                 case CloseType when Context.IsMainPlayer:
-                    returnsDue[e.FromPlayerID] = Game1.ticks + ReturnDelayTicks;
+                    CheckoutClosed(e.FromPlayerID);
                     break;
                 case SnapType when Context.IsMainPlayer:
                 {
@@ -338,9 +372,22 @@ internal sealed class CraftNet
         return n != null && loc.IsActive(n) ? networks.Home(loc, n) : null;
     }
 
+    /// <summary>A farmhand closed their crafting page: put the checkout back shortly, once their last crafts synced.</summary>
+    internal void CheckoutClosed(long player) => returnsDue.Closed(player, Game1.ticks);
+
+    /// <summary>Whether a closed checkout is still waiting to go back (host).</summary>
+    internal bool ReturnPending(long player) => returnsDue.IsPending(player);
+
+    /// <summary>
+    /// A farmhand opens their crafting page again: drop any return still due from the last close, or it would
+    /// empty the checkout this open fills while the page is up.
+    /// </summary>
+    internal bool CancelPendingReturn(long player) => returnsDue.Opened(player);
+
     /// <summary>Fills the player's checkout. Returns null, or why it can't.</summary>
-    private string? HostOpen(Request req, long player)
+    private string? HostOpen(Request req, long player, out int stacks)
     {
+        stacks = 0;
         if (Home(req) is not { } home)
             return T("terminal.noNetwork");
         if (!power.IsPowered(home.Loc, home.Net))
@@ -349,8 +396,10 @@ internal sealed class CraftNet
         if (farmer == null)
             return T("terminal.noNetwork");
 
+        CancelPendingReturn(player); // it goes back right now instead
         ReturnCheckout(player, "opened again"); // anything left from before goes back first
-        FillCheckout(NetworkStorage.For(home.Loc, home.Net, disks), farmer, $"{req.Location}|{req.X}|{req.Y}");
+        var inv = FillCheckout(NetworkStorage.For(home.Loc, home.Net, disks), farmer, $"{req.Location}|{req.X}|{req.Y}");
+        stacks = inv.Count(i => i != null);
         RackFlags.Update(networks, disks, req.Location);
         return null;
     }

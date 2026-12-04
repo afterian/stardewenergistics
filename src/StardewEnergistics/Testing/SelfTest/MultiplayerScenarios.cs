@@ -153,6 +153,13 @@ internal static class MultiplayerScenarios
             c.CheckEqual("the Stone is back too", 40L, SelfTestContext.Stored(c.StorageAt(c.T(3, 0)), Stone));
             c.CheckEqual("checkout is empty", 0, inv.Count(i => i != null));
 
+            c.Step("closing then opening again quickly keeps the new checkout (no late return)");
+            long me = c.Player.UniqueMultiplayerID;
+            c.S.CraftNet.CheckoutClosed(me);
+            c.Check("closing schedules the return", c.S.CraftNet.ReturnPending(me));
+            c.Check("opening again cancels it", c.S.CraftNet.CancelPendingReturn(me));
+            c.Check("nothing left to empty the reopened checkout", !c.S.CraftNet.ReturnPending(me));
+
             c.Step("autocraft copy for a farmhand");
             var n = c.Nets.NetworkAt(c.T(0, 0))!;
             var snap = c.S.CraftNet.SnapshotOf(c.Nets, n);
