@@ -16,8 +16,8 @@ public static class PlayTestCoverage
     public static readonly IReadOnlyList<string> ScenarioIds = new[]
     {
         "coverage", "placement", "wire", "wire-placement", "network", "disks", "terminal", "terminal-view", "capacity", "targeting", "break-rack", "chest-link", "chest-modes",
-        "power", "power-day", "machine-link", "autocraft", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link",
-        "power-feed", "wireless", "keep-stock", "mp-progression", "mp-disks", "mp-craft", "save", "config", "quest", "playthrough", "showcase",
+        "power", "power-day", "machine-link", "machine-chain", "autocraft", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link",
+        "power-feed", "wireless", "keep-stock", "mp-progression", "mp-disks", "mp-craft", "mp-terminal", "save", "config", "quest", "playthrough", "showcase",
     };
 
     private static PlayTestFeature F(string id, string what, params string[] scenarios) => new(id, what, scenarios);
@@ -99,6 +99,8 @@ public static class PlayTestCoverage
         F("save.roundtrip", "mod data and the game's save format keep everything", "save"),
         F("mp.ownTiers", "multiplayer: each player earns their own tiers from networks they own; old farm-wide tiers shared out once", "mp-progression"),
         F("mp.disks", "multiplayer: farmhand-upgraded disks get their limits on the host; full racks marked for farmhands", "mp-disks"),
+        F("mp.terminalWhole", "multiplayer: online farmhands store, see and take every item type (flavoured jams and wines, enchanted tools, rings…) at a Terminal", "mp-terminal"),
+        F("links.chain", "a chain of machines on one Machine Link fills without re-placing; outputs with their own state (jam, wine) go into storage; a machine placed later joins", "machine-chain"),
         F("mp.terminalCraft", "multiplayer: online farmhands craft and autocraft at a Terminal through the host (checkout, copy of storage)", "mp-craft"),
         F("mp.portSharing", "multiplayer: players' Ports on one cable join their networks; the wrench makes a Port private", "playthrough"),
         F("progression.gates", "each tier letter waits for its last missing requirement", "playthrough"),

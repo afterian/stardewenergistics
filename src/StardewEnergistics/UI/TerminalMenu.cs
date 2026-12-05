@@ -409,15 +409,12 @@ internal sealed class TerminalMenu : IClickableMenu
     private string WhyNotStored(Item item)
     {
         bool storable = !StardewEnergistics.Storage.DiskStore.IsDisk(item); // anything else can go on a disk
-        // Online farmhands' Terminals move plain items only for now; the host stores whole items.
-        if (!StardewModdingAPI.Context.IsMainPlayer && !StardewModdingAPI.Context.IsSplitScreen
-            && !StardewEnergistics.Storage.StardewItemKeys.TryGetKey(item, out _))
-            return "terminal.remoteWhole";
-        // Local rows carry a StoredRow, farmhand rows an ItemKey.
+        // Local rows carry a StoredRow, farmhand rows an ItemKey (plain items) or a RemoteRow (everything else).
         bool kindStored = rows.Any(r => r.Handle switch
         {
-            StardewEnergistics.Storage.StoredRow { Key: { } k } => k.QualifiedId == item.QualifiedItemId,
+            StardewEnergistics.Storage.StoredRow s => s.Display.QualifiedItemId == item.QualifiedItemId && s.Chest == null,
             ItemKey k => k.QualifiedId == item.QualifiedItemId,
+            StardewEnergistics.Multiplayer.RemoteRow { Row.DiskId: not null } w => w.Row.ItemId == item.QualifiedItemId,
             _ => false,
         });
         return StoreRefusals.Why(storable, status?.Disks ?? 1, status?.KindsUsed ?? 0, status?.KindsMax ?? 0, kindStored) switch

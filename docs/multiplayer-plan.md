@@ -188,7 +188,7 @@ caches). Wire is already synced (`WireSync`). The rest follows two patterns:
 | Learn mod recipes | only from own letters (1a) | MP1 (§5) |
 | Craft mod items at the game's crafting menu | works once recipes are known | play test |
 | Terminal: take / store plain items | works (`TermTake` / `TermPut`) | keep |
-| Terminal: whole items (tools, rings, flavoured) | hidden, refused with `terminal.remoteWhole` | MP3: show from the per-disk global inventories (already synced by the game), take/store by request using the inventory's mutex |
+| Terminal: whole items (tools, rings, flavoured) | works (2026-12-05): rows from the host, real items through the farmhand's two handoff boxes (`ToHost_<id>`, `ToPlayer_<id>`); linked chests' other items too | done (`mp-terminal`) |
 | Terminal: Craft | hidden (1b) | MP3: crafting checkout (§6.2) |
 | Terminal: Autocraft and keep-in-stock | hidden, `auto.hostOnly` | MP3: autocraft over messages (§6.3) |
 | Terminal status (power, disks, kinds) | from host | keep |

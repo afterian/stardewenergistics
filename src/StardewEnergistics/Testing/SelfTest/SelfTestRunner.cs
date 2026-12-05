@@ -114,6 +114,7 @@ internal sealed class SelfTestRunner
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
+        Machines.MachineLinkService.RunSoonEnabled = run == null; // scenarios decide when Links run
         if (run != null)
         {
             if (run.Tick())

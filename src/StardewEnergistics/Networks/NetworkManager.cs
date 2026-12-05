@@ -75,6 +75,9 @@ internal sealed class NetworkManager
 
     private const string InvalidateType = "NetInvalidate";
 
+    /// <summary>A block's settings changed here or for another player (a Link added, set up or taken off…).</summary>
+    public event System.Action? Changed;
+
     private IModHelper? helper;
     private string modId = "";
 
@@ -102,6 +105,7 @@ internal sealed class NetworkManager
             cache.Remove(key);
             links = null;
             pendingRecheck[key] = Game1.ticks + RecheckTicks; // the modData change may arrive just after this message
+            Changed?.Invoke();
         };
         helper.Events.GameLoop.UpdateTicked += (_, _) =>
         {
@@ -131,6 +135,7 @@ internal sealed class NetworkManager
     public void Invalidate(GameLocation location)
     {
         InvalidateLocal(location);
+        Changed?.Invoke();
         if (helper == null || !Context.IsMultiplayer)
             return;
         long[] peers = helper.Multiplayer.GetConnectedPlayers()

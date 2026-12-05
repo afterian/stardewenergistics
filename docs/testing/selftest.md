@@ -85,6 +85,7 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | power | No batteries = unpowered; a battery powers it; fuel lifts a morning outage; unconnected Power Rack warns |
 | power-day | Morning power pass takes one day's use (launched only) |
 | machine-link | Unconfigured Link does nothing; configured one loads a Furnace from storage, collects the bar, reloads |
+| machine-chain | A chain of Preserves Jars on one Link all fill; a jar already holding finished jam is emptied into storage (jam kept whole, flavour and all) and refilled; a jar placed beside the chain later fills without being re-placed; every jar's jam is stored |
 | autocraft | Crafting Rack makes 20 Copper Wire from storage; too big a job is refused |
 | tools | A Pickaxe stores on a disk and comes back as a working tool |
 | whole-items | An enchanted Pickaxe and sword, a ring, a hat, boots, flavoured wine, a coloured flower and a mod-tagged item store whole and come back identical; space is counted and freed; a disk can't go in a disk |
@@ -99,6 +100,7 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | mp-progression | Each player earns their own tiers: a network's tiers go to its owner only (farmhouse = host), the old farm-wide list is shared out once, gates read the player's own list |
 | mp-disks | A disk crafted bigger by a farmhand gets its new limits on the host (never smaller); the host marks a full Storage Rack for farmhands' markers and clears it when there's room |
 | mp-craft | Online farmhand Terminal crafting, host side: the checkout takes only the player's recipe ingredients out of storage, a Chest crafts from it, closing puts the rest back; the autocraft copy shows the stock |
+| mp-terminal | Online farmhand Terminal with whole items, host side: flavoured jelly shows as a row with its disk; jelly put in the farmhand's to-host box is stored with its flavour; taking a row gives one back with its flavour; a stale row takes nothing; with no network the item goes back to the farmhand's to-player box with the reason |
 | save | Mod save data and the game's own location XML keep wire, disks and block data |
 | quest | Short quest check: journal letter, T1/T2 letters and their recipes, first goals (launched only) |
 | playthrough | Everything, start to finish (above; launched only) |

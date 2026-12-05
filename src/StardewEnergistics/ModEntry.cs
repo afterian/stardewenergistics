@@ -73,6 +73,7 @@ namespace StardewEnergistics
             Monitor.Log("Patched crafting so Qi Gem recipes spend the Qi Gem balance.", LogLevel.Trace);
 
             var links = new MachineLinkService(Monitor, networks, disks, power);
+            links.Register(helper);
             var shipping = new ShippingLinkService(helper, Monitor, networks, disks, power);
             var chestLinks = new ChestLinkService(Monitor, networks, disks, power);
             helper.Events.GameLoop.TimeChanged += (_, _) =>
@@ -113,6 +114,7 @@ namespace StardewEnergistics
                 Power = power,
                 Crafting = crafting,
                 CraftNet = craftNet,
+                TerminalNet = terminalNet,
                 Links = links,
                 Shipping = shipping,
                 ChestLinks = chestLinks,
