@@ -121,7 +121,6 @@
   "terminal.search": "Search",
   "terminal.noNetwork": "This terminal isn't connected to a working network.",
   "terminal.full": "Network storage is full. Add another disk to a Storage Rack, or upgrade a disk.",
-  "terminal.remoteWhole": "Only the host can store items like this one (enchanted, flavoured, rings and so on) for now. Plain items work from here.",
   "terminal.noDisks": "This network has no disks. Put a disk in a Storage Rack beside the Computer Core or another rack, or on or right beside wire that runs to the Core.",
   "terminal.kindsFull": "Your disks hold as many kinds of items as they can. Add another disk, or upgrade one to hold more kinds.",
     "terminal.remoteCraft": "Crafting from the Terminal is host and split-screen only for now.",
@@ -149,6 +148,7 @@
   "terminal.group.Other": "Other",
   "terminal.meter.power": "Power {{power}} ({{days}} days)",
   "terminal.meter.disks": "{{disks}} disks, {{kinds}} kinds, {{items}}/{{maxItems}} items",
+  "mp.putLate": "The host hasn't received that item yet. It will be stored, or come back to your backpack, in a few seconds.",
   "terminal.cantStore": "A disk can't go inside another disk. Keep spare disks in a chest.",
 
   // Maru's letters

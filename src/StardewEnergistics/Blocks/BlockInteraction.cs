@@ -348,6 +348,7 @@ internal sealed class BlockInteraction
                     target[Ids.Data.LinkState] = MachineLinkService.NotSetUp.ToString();
                 else if (target.TryGetValue(Ids.Data.LinkState, out string? st) && st == MachineLinkService.NotSetUp.ToString())
                     target[Ids.Data.LinkState] = MachineLinkService.Idle.ToString();
+                networks.Invalidate(location); // the host runs the Link soon, not at the next 10-minute tick
             },
             onRemove: target =>
             {

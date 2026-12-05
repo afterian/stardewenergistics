@@ -17,7 +17,8 @@ using SObject = StardewValley.Object;
 namespace StardewEnergistics.Machines;
 
 /// <summary>
-/// Runs Machine Links (host): every 10 game minutes, and once overnight for machines that finished.
+/// Runs Machine Links (host): every 10 game minutes, once overnight for machines that finished, and about a second
+/// after a machine is placed or a Link is added or changed (by any player), so a new chain starts at once.
 /// Each Link feeds and empties its whole group of identical touching machines, per its settings.
 /// Unpowered networks and unconfigured Links do nothing.
 /// </summary>
@@ -30,12 +31,45 @@ internal sealed class MachineLinkService
     private readonly DiskStore disks;
     private readonly PowerService power;
 
+    /// <summary>Extra runs shortly after a change (about 3/4 s after it, at most one every 2 s).</summary>
+    private readonly RunSoon soon = new(delayTicks: 45, minGapTicks: 120);
+
+    /// <summary>Off while the self-test runs, so its steps decide exactly when Links run.</summary>
+    public static bool RunSoonEnabled { get; set; } = true;
+
     public MachineLinkService(IMonitor monitor, NetworkManager networks, DiskStore disks, PowerService power)
     {
         this.monitor = monitor;
         this.networks = networks;
         this.disks = disks;
         this.power = power;
+    }
+
+    public void Register(IModHelper helper)
+    {
+        // A machine placed beside a linked one joins its group: run soon instead of at the next 10-minute tick.
+        helper.Events.World.ObjectListChanged += (_, e) =>
+        {
+            if (Context.IsMainPlayer && e.Added.Any(p => MachineDriver.IsMachine(p.Value)))
+                RequestRun();
+        };
+        // A Link added, changed or taken off here or by another player.
+        networks.Changed += RequestRun;
+        helper.Events.GameLoop.UpdateTicked += (_, _) =>
+        {
+            if (!Context.IsWorldReady || !Context.IsMainPlayer || !RunSoonEnabled || !soon.TakeDue(Game1.ticks))
+                return;
+            networks.Clear(); // read Links' latest settings (modData syncs without an event)
+            RunAll(overnight: false);
+            monitor.Log("Machine Links ran early after a machine or Link changed.", LogLevel.Trace);
+        };
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) => soon.Clear();
+    }
+
+    private void RequestRun()
+    {
+        if (Context.IsWorldReady && Context.IsMainPlayer && RunSoonEnabled)
+            soon.Request(Game1.ticks);
     }
 
     public static LinkSettings SettingsOf(SObject obj) => SettingsOf(obj.modData);
@@ -59,6 +93,7 @@ internal sealed class MachineLinkService
         if (!Context.IsMainPlayer)
             return;
 
+        soon.Ran(Game1.ticks);
         var watch = Stopwatch.StartNew();
         int machines = 0;
         foreach (var loc in networks.AllWithCores())

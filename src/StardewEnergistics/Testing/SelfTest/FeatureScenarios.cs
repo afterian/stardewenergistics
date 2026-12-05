@@ -333,4 +333,61 @@ internal static class FeatureScenarios
             foreach (object? s in c.TimePasses()) yield return s;
         c.CheckEqual("30 Copper Wire in stock", 30L, SelfTestContext.Stored(c.StorageAt(terminal.TileLocation), O(Ids.CopperWire)));
     }
+
+    /// <summary>
+    /// A chain of Preserves Jars on one Machine Link: every jar fills, a jar that already held finished jam is emptied
+    /// into storage (jam is kept whole, with its flavour) and refilled, and a jar placed beside the chain later joins
+    /// it without being broken and placed again.
+    /// </summary>
+    public static IEnumerable<object?> MachineChain(SelfTestContext c)
+    {
+        const string Jar = "(BC)15", Apple = "(O)613", Jelly = "(O)344";
+        c.BuildBasicNetwork();
+        c.InsertDisk(c.T(1, 0), c.NewDisk());
+        var storage = c.StorageAt(c.T(3, 0))!;
+        storage.Put(ItemRegistry.Create(Apple, 10));
+
+        c.Step("a jar that already holds finished jam, then the rest of the chain");
+        var full = c.Place(Jar, c.T(5, 0));
+        c.Require("jar placed", full != null);
+        full!.performObjectDropInAction(ItemRegistry.Create(Apple), false, c.Player);
+        full.minutesElapsed(10000);
+        c.Require("that jar's jam is ready", full.readyForHarvest.Value && full.heldObject.Value?.QualifiedItemId == Jelly,
+            full.heldObject.Value?.QualifiedItemId ?? "empty");
+        var first = c.Place(Jar, c.T(4, 0))!;
+        var third = c.Place(Jar, c.T(6, 0))!;
+        c.Require("chain placed", first != null && third != null);
+
+        c.StandBeside(c.T(4, 0));
+        c.Hold(O(Ids.MachineLink));
+        c.Check("Machine Link attached to the first jar", c.Action(c.T(4, 0)) && first.modData.ContainsKey(Ids.Data.MachineLink));
+        MachineLinkService.SetSettings(first.modData, new LinkSettings(
+            new[] { new InputRule(new ItemKey(Apple, 0)) }, System.Array.Empty<KeepBackRule>(), OutputMode.ToStorage, Schedule.AlwaysOn, true));
+        c.S.Networks.Invalidate(c.Loc);
+        c.S.Links.OnTimeChanged();
+        yield return null;
+
+        storage = c.StorageAt(c.T(3, 0))!;
+        c.Check("first jar filled", first.heldObject.Value != null && !first.readyForHarvest.Value, first.heldObject.Value?.Name ?? "empty");
+        c.Check("third jar filled", third.heldObject.Value != null && !third.readyForHarvest.Value, third.heldObject.Value?.Name ?? "empty");
+        c.Check("the full jar's jam went into storage", storage.Rows().Any(r => r.DiskId != null && r.Display.QualifiedItemId == Jelly),
+            string.Join(", ", storage.Rows().Select(r => r.Display.QualifiedItemId)));
+        c.Check("the full jar refilled", full.heldObject.Value != null && !full.readyForHarvest.Value, full.heldObject.Value?.Name ?? "empty");
+        c.CheckEqual("three apples used", 7L, SelfTestContext.Stored(storage, Apple));
+
+        c.Step("a jar placed beside the chain later joins it");
+        var late = c.Place(Jar, c.T(6, 1));
+        c.Require("late jar placed", late != null);
+        c.S.Links.OnTimeChanged();
+        c.Check("late jar filled without being placed again", late!.heldObject.Value != null, late.heldObject.Value?.Name ?? "empty");
+
+        c.Step("finished jam from the whole chain goes into storage, flavour kept");
+        foreach (var jar in new[] { first, full, third, late })
+            jar.minutesElapsed(10000);
+        c.S.Links.OnTimeChanged();
+        storage = c.StorageAt(c.T(3, 0))!;
+        long jam = storage.Rows().Where(r => r.DiskId != null && r.Display.QualifiedItemId == Jelly).Sum(r => r.Count);
+        c.CheckEqual("five jams stored", 5L, jam);
+        c.Check("stored jam is Apple Jelly", storage.Rows().Any(r => r.Display is SObject o && o.QualifiedItemId == Jelly && o.preservedParentSheetIndex.Value == "613"));
+    }
 }

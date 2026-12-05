@@ -6,6 +6,7 @@ using StardewEnergistics.Progression;
 using StardewEnergistics.Storage;
 using StardewEnergistics.Core.Storage;
 using StardewValley;
+using SObject = StardewValley.Object;
 
 namespace StardewEnergistics.Testing.SelfTest;
 
@@ -172,6 +173,68 @@ internal static class MultiplayerScenarios
             if (!knewChest)
                 c.Player.craftingRecipes.Remove("Chest");
             c.S.CraftNet.EmptyCheckoutInto(c.StorageAt(c.T(3, 0))!, c.Player.UniqueMultiplayerID);
+        }
+        yield break;
+    }
+
+    /// <summary>
+    /// An online farmhand's Terminal with items that have their own state (flavoured jam, an enchanted tool…), host
+    /// side: the farmhand sees them as rows, stores them through their to-host box and takes them through their
+    /// to-player box, flavour and all; what can't be stored goes back to them.
+    /// </summary>
+    public static IEnumerable<object?> TerminalWhole(SelfTestContext c)
+    {
+        const string Apple = "(O)613", Blueberry = "(O)258", Jelly = "(O)344";
+        c.BuildBasicNetwork();
+        var disk = c.NewDisk(Ids.IronDisk);
+        c.InsertDisk(c.T(1, 0), disk);
+        string diskId = SelfTestContext.DiskIdOf(disk);
+        var storage = c.StorageAt(c.T(3, 0));
+        c.Require("network storage found", storage != null);
+        var team = Game1.player.team;
+        string toHost = Multiplayer.TerminalNet.ToHostId(Farmhand), toPlayer = Multiplayer.TerminalNet.ToPlayerId(Farmhand);
+        try
+        {
+            var jellies = ItemRegistry.GetObjectTypeDefinition();
+            c.Step("the farmhand sees whole items as rows");
+            var apple = jellies.CreateFlavoredJelly(ItemRegistry.Create<SObject>(Apple));
+            apple.Stack = 3;
+            c.Check("apple jelly stored by the host", storage!.Put(apple) == null);
+            var rows = Multiplayer.TerminalNet.RowsOf(c.StorageAt(c.T(3, 0))!);
+            var row = rows.FirstOrDefault(r => r.ItemId == Jelly);
+            c.Require("jelly row sent to the farmhand", row != null, string.Join(", ", rows.Select(r => r.ItemId)));
+            c.CheckEqual("row knows its disk", diskId, row!.DiskId);
+            c.CheckEqual("row has the count", 3L, row.Count);
+
+            c.Step("the farmhand stores blueberry jelly through their box");
+            Multiplayer.TerminalNet.EnsureBoxes(Farmhand);
+            var blue = jellies.CreateFlavoredJelly(ItemRegistry.Create<SObject>(Blueberry));
+            blue.Stack = 2;
+            team.GetOrCreateGlobalInventory(toHost).Add(blue);
+            string? error = c.S.TerminalNet.StoreFromBox(Farmhand, c.StorageAt(c.T(3, 0)));
+            c.Check("stored with no complaint", error == null, error ?? "");
+            c.CheckEqual("the box is empty", 0, team.GetOrCreateGlobalInventory(toHost).Count(i => i != null));
+            c.Check("blueberry jelly is on the disk, flavour kept", DiskStore.WholeItems(diskId)
+                .Any(i => i is SObject o && o.QualifiedItemId == Jelly && o.preservedParentSheetIndex.Value == "258" && o.Stack == 2));
+
+            c.Step("the farmhand takes one apple jelly");
+            var taken = Multiplayer.TerminalNet.TakeRow(c.StorageAt(c.T(3, 0))!, row, 1);
+            c.Check("one apple jelly comes out", taken is SObject t && t.preservedParentSheetIndex.Value == "613" && t.Stack == 1,
+                taken == null ? "nothing" : $"{taken.Name} x{taken.Stack}");
+            c.CheckEqual("two apple jellies left", 2, DiskStore.WholeItems(diskId).Where(i => i is SObject o && o.preservedParentSheetIndex.Value == "613").Sum(i => i!.Stack));
+            c.Check("a stale row takes nothing", Multiplayer.TerminalNet.TakeRow(c.StorageAt(c.T(3, 0))!,
+                new Multiplayer.TerminalNet.RowDto { ItemId = Jelly, DiskId = diskId, Index = 99, Count = 1 }, 1) == null);
+
+            c.Step("with nowhere to store it, the item goes back to the farmhand");
+            team.GetOrCreateGlobalInventory(toHost).Add(ItemRegistry.Create("(W)0"));
+            error = c.S.TerminalNet.StoreFromBox(Farmhand, null);
+            c.CheckEqual("the farmhand is told why", "terminal.noNetwork", error);
+            c.Check("the sword is in the farmhand's to-player box", team.GetOrCreateGlobalInventory(toPlayer).Any(i => i?.QualifiedItemId == "(W)0"));
+        }
+        finally
+        {
+            team.globalInventories.Remove(toHost);
+            team.globalInventories.Remove(toPlayer);
         }
         yield break;
     }
