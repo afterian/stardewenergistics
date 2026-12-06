@@ -521,7 +521,11 @@ internal static class Playthrough
             c.Require($"Port placed at {t}", c.Place(BC(Ids.NetworkPort), t) != null);
         var wire = new List<Vector2>();
         // Pointing just above a Port means the Port itself (its top half), so wire can't go there.
-        var aboveports = ports.Select(t => t - new Vector2(0, 1)).ToHashSet();
+        // The same goes for the tile above any big craftable on the farm (a Furnace, a Keg… in the player's save):
+        // pointing there means the machine, so wire can't be laid there by pointing.
+        var aboveports = ports.Select(t => t - new Vector2(0, 1))
+            .Concat(farm.objects.Pairs.Where(p => p.Value.bigCraftable.Value).Select(p => p.Key - new Vector2(0, 1)))
+            .ToHashSet();
         for (int i = 0; i + 1 < ports.Count; i++)
         {
             var path = c.FindPath(farm, ports[i], ports[i + 1], own, aboveports);
