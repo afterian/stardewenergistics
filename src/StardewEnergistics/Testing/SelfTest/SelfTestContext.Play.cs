@@ -41,7 +41,6 @@ internal sealed partial class SelfTestContext
                 if (attempt > 1)
                 {
                     Log($"warp to {location.NameOrUniqueName} didn't arrive ({State()}); trying again", LogLevel.Warn);
-                    Game1.isWarping = false;
                     Player.CanMove = true;
                 }
                 var request = Game1.getLocationRequest(location.NameOrUniqueName, location.isStructure.Value);
