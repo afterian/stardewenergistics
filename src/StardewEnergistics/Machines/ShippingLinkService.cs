@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using StardewEnergistics.Core.Graph;
 using StardewEnergistics.Core.Machines;
@@ -6,12 +7,17 @@ using StardewEnergistics.Power;
 using StardewEnergistics.Storage;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Buildings;
+using StardewValley.Locations;
+using StardewValley.Mods;
 
 namespace StardewEnergistics.Machines;
 
 /// <summary>
 /// Shipping Links (host, each night): for every item on the Link's list, ship everything above its
 /// keep-back amount ("ship all Starfruit Wine above 50") into the farm's shipping bin.
+/// A Link on the main Shipping Bin needs no wire: when no powered network reaches it by wire, it ships from the
+/// home network (farmhouse or cabin) of the player who put it on, wherever that network is.
 /// </summary>
 internal sealed class ShippingLinkService
 {
@@ -30,47 +36,117 @@ internal sealed class ShippingLinkService
         this.power = power;
     }
 
+    /// <summary>One Shipping Link and the network it ships from.</summary>
+    public sealed record Source(ModDataDictionary Link, LocationNetworks Loc, Network Net, long Owner, bool ByWire);
+
+    /// <summary>The player who put a Link on the main Shipping Bin (the host for Links from before 0.7.2).</summary>
+    public static long OwnerOf(ModDataDictionary link) =>
+        link.TryGetValue(Ids.Data.LinkOwner, out string? raw) && long.TryParse(raw, out long id) && id != 0 ? id : NetworkOwners.Host;
+
+    /// <summary>Self-test only: stands in for a player's home, so a scenario can use its scratch area as "home".</summary>
+    public static System.Func<long, GameLocation?>? HomeForTest { get; set; }
+
+    /// <summary>A player's home (farmhouse for the host, their cabin for a farmhand), or null.</summary>
+    public static GameLocation? HomeOf(long player)
+    {
+        if (HomeForTest != null)
+            return HomeForTest(player);
+        GameLocation? found = null;
+        Utility.ForEachLocation(location =>
+        {
+            if (location is FarmHouse house && NetworkOwners.OwnerOf(house, null) == player)
+            {
+                found = house;
+                return false;
+            }
+            return true;
+        });
+        return found;
+    }
+
+    /// <summary>The powered network in a player's home, or null.</summary>
+    public (LocationNetworks Loc, Network Net)? HomeNetworkOf(long player)
+    {
+        if (HomeOf(player) is not { } home)
+            return null;
+        var loc = networks.For(home);
+        var net = loc.Graph.Networks.FirstOrDefault(n => n.Working && power.IsPowered(loc, n));
+        return net != null ? (loc, net) : null;
+    }
+
+    /// <summary>
+    /// The network a wire-less Link on the main Shipping Bin ships from: its owner's home network, else (when that
+    /// player has no powered network at home) the farmhouse's. Null if neither has one.
+    /// </summary>
+    public (LocationNetworks Loc, Network Net)? HomeNetworkFor(long owner) =>
+        HomeNetworkOf(owner) ?? (owner != NetworkOwners.Host ? HomeNetworkOf(NetworkOwners.Host) : null);
+
+    /// <summary>
+    /// Every Shipping Link that can ship tonight, with the network it ships from: wired Links on powered networks,
+    /// then Links on the main Shipping Bin that no powered network reaches by wire, from their owner's home network.
+    /// </summary>
+    public List<Source> Sources()
+    {
+        var list = new List<Source>();
+        var wiredBins = new HashSet<Building>();
+        foreach (var loc in networks.AllWithCores())
+        {
+            foreach (var n in loc.Graph.Networks.Where(n => loc.IsActive(n) && power.IsPowered(loc, n)))
+            {
+                foreach (var obj in loc.ObjectsOf(n, BlockKind.ShippingLink))
+                    list.Add(new Source(obj.modData, loc, n, NetworkOwners.OwnerOf(loc, n), true));
+                foreach (var bin in loc.BinsOf(n))
+                {
+                    if (wiredBins.Add(bin))
+                        list.Add(new Source(bin.modData, loc, n, OwnerOf(bin.modData), true));
+                }
+            }
+        }
+
+        foreach (var bin in Game1.getFarm().buildings.OfType<ShippingBin>())
+        {
+            if (!bin.modData.ContainsKey(Ids.Data.ShippingLink) || wiredBins.Contains(bin))
+                continue;
+            long owner = OwnerOf(bin.modData);
+            if (HomeNetworkFor(owner) is { } home)
+                list.Add(new Source(bin.modData, home.Loc, home.Net, owner, false));
+        }
+        return list;
+    }
+
     public void OnDayEnding()
     {
         if (!Context.IsMainPlayer)
             return;
 
-        var bin = Game1.getFarm().getShippingBin(Game1.MasterPlayer);
         int shipped = 0;
-        foreach (var loc in networks.AllWithCores())
+        foreach (var source in Sources())
         {
-            foreach (var n in loc.Graph.Networks.Where(n => loc.IsActive(n) && power.IsPowered(loc, n)))
+            var settings = MachineLinkService.SettingsOf(source.Link);
+            if (!settings.Configured)
+                continue;
+            var bin = Game1.getFarm().getShippingBin(Game1.GetPlayer(source.Owner) ?? Game1.MasterPlayer);
+            var storage = NetworkStorage.For(source.Loc, source.Net, disks);
+            foreach (var rule in settings.Inputs)
             {
-                var links = loc.ObjectsOf(n, BlockKind.ShippingLink).Select(o => o.modData)
-                    .Concat(loc.BinsOf(n).Select(b => b.modData));
-                foreach (var link in links)
+                var keys = rule.AnyQuality
+                    ? storage.All().Where(a => a.Key.QualifiedId == rule.Item.QualifiedId).Select(a => a.Key).ToList()
+                    : new() { rule.Item };
+                foreach (var key in keys)
                 {
-                    var settings = MachineLinkService.SettingsOf(link);
-                    if (!settings.Configured)
-                        continue;
-                    var storage = NetworkStorage.For(loc, n, disks);
-                    foreach (var rule in settings.Inputs)
+                    long usable = InputSelector.Usable(settings, storage, key);
+                    while (usable > 0)
                     {
-                        var keys = rule.AnyQuality
-                            ? storage.All().Where(a => a.Key.QualifiedId == rule.Item.QualifiedId).Select(a => a.Key).ToList()
-                            : new() { rule.Item };
-                        foreach (var key in keys)
-                        {
-                            long usable = InputSelector.Usable(settings, storage, key);
-                            while (usable > 0)
-                            {
-                                var item = storage.Take(key, (int)System.Math.Min(999, usable));
-                                if (item == null)
-                                    break;
-                                usable -= item.Stack;
-                                shipped += item.Stack;
-                                bin.Add(item);
-                            }
-                        }
+                        var item = storage.Take(key, (int)System.Math.Min(999, usable));
+                        if (item == null)
+                            break;
+                        usable -= item.Stack;
+                        shipped += item.Stack;
+                        bin.Add(item);
                     }
-                    link[Ids.Data.LinkState] = "1";
                 }
             }
+            source.Link[Ids.Data.LinkState] = "1";
         }
 
         if (shipped > 0)

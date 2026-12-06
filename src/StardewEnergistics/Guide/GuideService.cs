@@ -50,7 +50,11 @@ internal sealed class GuideService
         this.disks = disks;
         this.wires = wires;
         this.progression = progression;
+        shipping = new ShippingLinkService(helper, monitor, networks, disks, power);
     }
+
+    /// <summary>Only for working out which network a wire-less Shipping Link uses (it ships nothing here).</summary>
+    private readonly ShippingLinkService shipping;
 
     /// <summary>Register before other services' TimeChanged handlers, so short autocraft jobs are seen before they finish.</summary>
     public void Register()
@@ -307,6 +311,13 @@ internal sealed class GuideService
                         flags.Add(WorldFlag.ThreeBuildingsJoined);
                 }
             }
+        }
+
+        // A Link on the main Shipping Bin ships from a home network without wire.
+        foreach (var bin in Game1.getFarm().buildings.OfType<StardewValley.Buildings.ShippingBin>())
+        {
+            if (bin.modData.ContainsKey(Ids.Data.ShippingLink) && shipping.HomeNetworkFor(ShippingLinkService.OwnerOf(bin.modData)) != null)
+                flags.Add(WorldFlag.ShippingLinked);
         }
 
         if (uplinkOnIsland && uplinkLocations.Count >= 2)

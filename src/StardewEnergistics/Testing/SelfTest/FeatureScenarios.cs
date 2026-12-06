@@ -158,6 +158,135 @@ internal static class FeatureScenarios
         yield break;
     }
 
+    /// <summary>
+    /// A Shipping Link on the farm's main Shipping Bin with no wire to a powered network ships from its owner's home
+    /// network (here the scratch area stands in for "home"); a farmhand with no network at home ships from the
+    /// farmhouse's; wire beside the bin that leads nowhere doesn't stop it.
+    /// </summary>
+    public static IEnumerable<object?> ShippingBinHome(SelfTestContext c)
+    {
+        var (_, rack, _, terminal) = c.BuildBasicNetwork();
+        c.InsertDisk(rack.TileLocation, c.NewDisk());
+        c.StorageAt(terminal.TileLocation)!.Put(ItemRegistry.Create(Parsnip, 20));
+
+        var farm = Game1.getFarm();
+        var bin = farm.buildings.OfType<StardewValley.Buildings.ShippingBin>().FirstOrDefault();
+        c.Require("the farm has its Shipping Bin", bin != null);
+        var saved = bin!.modData.Pairs.Where(p => p.Key.StartsWith(Ids.ModDataPrefix)).ToDictionary(p => p.Key, p => p.Value);
+        foreach (string key in saved.Keys)
+            bin.modData.Remove(key);
+
+        long host = Game1.MasterPlayer.UniqueMultiplayerID;
+        const long farmhand = 4242424242L;
+        ShippingLinkService.HomeForTest = id => id == host ? c.Scratch : null;
+        var shippingBin = farm.getShippingBin(Game1.MasterPlayer);
+        int before = shippingBin.CountId(Parsnip);
+        try
+        {
+            // Put the Link on the bin like a player: stand below it and use the Link.
+            var binTile = new Microsoft.Xna.Framework.Vector2(bin.tileX.Value, bin.tileY.Value);
+            var below = binTile + new Microsoft.Xna.Framework.Vector2(0, bin.tilesHigh.Value);
+            foreach (object? s in c.Visit(farm, binTile, below)) yield return s;
+            c.StandAt(below, Game1.up);
+            c.Hold(O(Ids.ShippingLink));
+            c.Action(binTile);
+            c.Require("Shipping Link on the main Shipping Bin", bin.modData.ContainsKey(Ids.Data.ShippingLink), c.Messages());
+            c.CheckEqual("the Link remembers who put it on", host.ToString(), bin.modData.GetValueOrDefault(Ids.Data.LinkOwner));
+            c.Check("the message says no wire is needed", c.Showed(c.T("link.added.bin")), c.Messages());
+
+            // Wire beside the bin that leads to no network.
+            var beside = binTile + new Microsoft.Xna.Framework.Vector2(-1, 0);
+            if (!farm.objects.ContainsKey(beside) && farm.isTilePassable(beside))
+                c.LayWire(new[] { beside });
+            foreach (object? s in c.GoHome()) yield return s;
+
+            MachineLinkService.SetSettings(bin.modData, new LinkSettings(
+                new[] { new InputRule(new ItemKey(Parsnip, 0)) }, new[] { new KeepBackRule(new ItemKey(Parsnip, 0), 5) }, OutputMode.ToStorage, Schedule.AlwaysOn, true));
+            c.S.Networks.Clear();
+            c.Check("the Link ships from the home network, not by wire", c.S.Shipping.Sources().Any(src => src.Link == bin.modData && !src.ByWire));
+            Quest.Evening(c);
+            c.CheckEqual("15 Parsnips shipped from the home network (5 kept back)", before + 15, shippingBin.CountId(Parsnip));
+            c.CheckEqual("5 Parsnips left in storage", 5L, SelfTestContext.Stored(c.StorageAt(terminal.TileLocation), Parsnip));
+
+            // A farmhand's Link with no network in their cabin ships from the farmhouse's.
+            bin.modData[Ids.Data.LinkOwner] = farmhand.ToString();
+            c.StorageAt(terminal.TileLocation)!.Put(ItemRegistry.Create(Parsnip, 10));
+            Quest.Evening(c);
+            c.CheckEqual("a farmhand's Link ships from the farmhouse's network", before + 25, shippingBin.CountId(Parsnip));
+
+            // Nowhere to ship from: nothing happens.
+            ShippingLinkService.HomeForTest = _ => null;
+            c.StorageAt(terminal.TileLocation)!.Put(ItemRegistry.Create(Parsnip, 10));
+            Quest.Evening(c);
+            c.CheckEqual("no home network: nothing shipped", before + 25, shippingBin.CountId(Parsnip));
+        }
+        finally
+        {
+            ShippingLinkService.HomeForTest = null;
+            shippingBin.ReduceId(Parsnip, shippingBin.CountId(Parsnip) - before); // not really selling them
+            foreach (string key in bin.modData.Keys.Where(k => k.StartsWith(Ids.ModDataPrefix)).ToList())
+                bin.modData.Remove(key);
+            foreach (var (key, value) in saved)
+                bin.modData[key] = value;
+        }
+    }
+
+    /// <summary>
+    /// A linked Furnace left in a state the game never leaves (finished but never marked ready, marked ready but empty,
+    /// or claimed by an autocraft job that no longer exists) is put right by its Machine Link and fed again.
+    /// </summary>
+    public static IEnumerable<object?> StuckFurnace(SelfTestContext c)
+    {
+        var (_, rack, _, terminal) = c.BuildBasicNetwork(batteries: 3);
+        c.InsertDisk(rack.TileLocation, c.NewDisk());
+        var storage = c.StorageAt(terminal.TileLocation)!;
+        storage.Put(ItemRegistry.Create("(O)378", 30));
+        storage.Put(ItemRegistry.Create("(O)382", 10));
+
+        var tile = c.T(4, 0);
+        var furnace = c.Place("(BC)13", tile)!;
+        c.StandBeside(tile);
+        c.Hold(O(Ids.MachineLink));
+        c.Action(tile);
+        c.Require("Machine Link on the Furnace", furnace.modData.ContainsKey(Ids.Data.MachineLink));
+        MachineLinkService.SetSettings(furnace.modData, new LinkSettings(
+            new[] { new InputRule(new ItemKey("(O)378", 0)) }, System.Array.Empty<KeepBackRule>(), OutputMode.ToStorage, Schedule.AlwaysOn, true));
+        c.S.Networks.Invalidate(c.Loc);
+        c.S.Links.OnTimeChanged();
+        c.Require("the Furnace is smelting", furnace.heldObject.Value != null);
+        yield return null;
+
+        // 1. Holding a bar whose time ran out, never marked ready.
+        furnace.MinutesUntilReady = 0;
+        furnace.readyForHarvest.Value = false;
+        c.S.Links.OnTimeChanged();
+        c.Check("stuck once: left alone (it might be mid-update)", furnace.heldObject.Value != null && !furnace.readyForHarvest.Value);
+        c.S.Links.OnTimeChanged();
+        c.Check("stuck twice: bar collected and the Furnace fed again", furnace.heldObject.Value != null && furnace.MinutesUntilReady > 0,
+            $"held {furnace.heldObject.Value?.Name ?? "nothing"}, minutes {furnace.MinutesUntilReady}, ready {furnace.readyForHarvest.Value}");
+        c.CheckEqual("the stuck bar went to storage", 1L, SelfTestContext.Stored(c.StorageAt(terminal.TileLocation), "(O)334"));
+
+        // 2. Marked ready with nothing in it.
+        furnace.heldObject.Value = null;
+        furnace.readyForHarvest.Value = true;
+        c.S.Links.OnTimeChanged();
+        c.S.Links.OnTimeChanged();
+        c.Check("marked ready but empty: reset and fed again", furnace.heldObject.Value != null && !furnace.readyForHarvest.Value,
+            $"held {furnace.heldObject.Value?.Name ?? "nothing"}, ready {furnace.readyForHarvest.Value}");
+
+        // 3. Claimed by an autocraft job that ended: the claim is dropped and the Link takes the Furnace back.
+        furnace.modData[Ids.Data.ForJob] = "9999";
+        furnace.minutesElapsed(600);
+        c.Require("the Furnace finished", furnace.readyForHarvest.Value);
+        c.S.Links.OnTimeChanged();
+        c.Check("while claimed, the Link leaves it", furnace.readyForHarvest.Value);
+        c.S.Crafting.ReleaseStaleClaims();
+        c.Check("the claim from the ended job is dropped", !furnace.modData.ContainsKey(Ids.Data.ForJob));
+        c.S.Links.OnTimeChanged();
+        c.Check("then the Link collects and feeds it again", furnace.heldObject.Value != null && !furnace.readyForHarvest.Value && !furnace.modData.ContainsKey(Ids.Data.ForJob));
+        c.CheckEqual("two bars in storage now", 2L, SelfTestContext.Stored(c.StorageAt(terminal.TileLocation), "(O)334"));
+    }
+
     /// <summary>A Power Feed on a Lightning Rod moves the rod's Battery Pack into the network's Power Rack on the clock.</summary>
     public static IEnumerable<object?> PowerFeed(SelfTestContext c)
     {

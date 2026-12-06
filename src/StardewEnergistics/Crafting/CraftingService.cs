@@ -183,6 +183,7 @@ internal sealed class CraftingService
     /// <summary>Shows the overnight keep-in-stock summary in the morning.</summary>
     public void OnDayStarted()
     {
+        ReleaseStaleClaims();
         if (pendingStockMessage > 0)
             Game1.addHUDMessage(new HUDMessage(T("auto.keep.started", new { count = pendingStockMessage })) { noIcon = true });
         pendingStockMessage = 0;
@@ -193,10 +194,47 @@ internal sealed class CraftingService
 
     // ---- Ticks ----
 
+    /// <summary>
+    /// Takes autocraft claims off machines whose job no longer exists (finished, cancelled, its Core or Crafting
+    /// Rack picked up, or its network unpowered when the job ended) or that were emptied by hand. Without this a
+    /// claimed Furnace was skipped by its Machine Link forever and had to be broken and replaced. Host only.
+    /// Returns how many claims were taken off.
+    /// </summary>
+    public int ReleaseStaleClaims()
+    {
+        if (!Context.IsMainPlayer)
+            return 0;
+        var live = new HashSet<string>();
+        foreach (var loc in networks.AllWithCores())
+            foreach (var n in loc.Graph.Networks.Where(n => n.Core != null))
+                if (loc.Objects.TryGetValue(n.Core!.Id, out var core) && core.modData.ContainsKey(Ids.Data.Jobs))
+                    foreach (var job in JobsOf(core).Jobs.Where(j => !j.Finished))
+                        live.Add(job.Id.ToString());
+
+        int released = 0;
+        Utility.ForEachLocation(location =>
+        {
+            foreach (var obj in location.objects.Values)
+            {
+                if (!obj.modData.TryGetValue(Ids.Data.ForJob, out string? tag))
+                    continue;
+                if (obj.heldObject.Value != null && live.Contains(tag))
+                    continue;
+                obj.modData.Remove(Ids.Data.ForJob); // its Machine Link (or the player) collects what's in it
+                released++;
+            }
+            return true;
+        });
+        if (released > 0)
+            monitor.Log($"Autocraft: released {released} machine(s) left claimed by ended jobs.", LogLevel.Debug);
+        return released;
+    }
+
     public void OnTimeChanged()
     {
         if (!Context.IsMainPlayer)
             return;
+        ReleaseStaleClaims();
         foreach (var loc in networks.AllWithCores())
         {
             foreach (var n in loc.Graph.Networks.Where(n => n.Working && n.Core != null))

@@ -67,3 +67,11 @@ Bug: some blocks answered from further away than the machines beside them. With 
 9. Hold a Chest Link or Machine Link over a chest or machine: no red/green placement square shows, and using it attaches the Link. Hold Copper Wire: only the mod outline (green/red) shows.
 10. Hold Copper Wire and move the cursor (mouse, trackpad or stick) over an empty floor tile, flooring, tilled soil, under a chest or machine, and beside objects: the outline is green, and pressing lays wire exactly on the outlined tile. Over water, walls, trees and buildings it is red, and pressing shows why.
 11. New farm (or a save where Maru hasn't written yet): talk to Maru once. The next morning her Processor Press letter is in the mailbox, and the journal's first Maru goal is ticked. Her farm computer letter now also waits for 2 hearts.
+
+## Furnaces and the Shipping Bin (Steam Deck playtest, 2026-12-06, 0.7.2)
+
+1. As a farmhand, with your network in your house (cabin): use a Shipping Link on the farm's big Shipping Bin outside. The message says no wire is needed.
+2. Hold the Network Wrench and use it on the bin: the Shipping Link settings open. Add an item (say Parsnip) and a keep-back amount, then Save.
+3. Sleep. Next morning: the items above the keep-back amount were shipped from your house's storage (the Terminal shows fewer), and you were paid for them.
+4. A Furnace with a Machine Link that had stopped being fed and looked stuck: within 20 game minutes its bar goes to storage and it starts smelting again, without breaking it. The SMAPI log says "put right a stuck Furnace" if it was in a stuck state.
+5. Start an autocraft job that smelts bars, then cancel it while the Furnaces are working: when they finish, their Machine Link collects the bars and feeds them again.

@@ -16,7 +16,7 @@ public static class PlayTestCoverage
     public static readonly IReadOnlyList<string> ScenarioIds = new[]
     {
         "coverage", "placement", "wire", "wire-placement", "network", "disks", "terminal", "terminal-view", "capacity", "targeting", "break-rack", "chest-link", "chest-modes",
-        "power", "power-day", "machine-link", "machine-chain", "autocraft", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link",
+        "power", "power-day", "machine-link", "machine-chain", "autocraft", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link", "shipping-bin", "stuck-furnace",
         "power-feed", "wireless", "keep-stock", "mp-progression", "mp-disks", "mp-craft", "mp-terminal", "save", "config", "quest", "playthrough", "showcase",
     };
 
@@ -50,7 +50,7 @@ public static class PlayTestCoverage
         F("item:IronDisk", "Iron Disk crafted from a Copper Disk", "disk-upgrade", "playthrough"),
         F("item:GoldDisk", "Gold Disk crafted from an Iron Disk", "playthrough"),
         F("item:MachineLink", "Machine Link runs a machine from storage", "machine-link", "playthrough"),
-        F("item:ShippingLink", "Shipping Link ships from storage", "shipping-link", "playthrough"),
+        F("item:ShippingLink", "Shipping Link ships from storage", "shipping-link", "shipping-bin", "playthrough"),
         F("item:CraftingRack", "Crafting Rack autocrafts", "autocraft", "playthrough"),
         F("item:IridiumDisk", "Iridium Disk crafted from a Gold Disk", "playthrough"),
         F("item:NetworkPort", "Network Ports join building networks", "playthrough"),
@@ -103,6 +103,8 @@ public static class PlayTestCoverage
         F("links.chain", "a chain of machines on one Machine Link fills without re-placing; outputs with their own state (jam, wine) go into storage; a machine placed later joins", "machine-chain"),
         F("mp.terminalCraft", "multiplayer: online farmhands craft and autocraft at a Terminal through the host (checkout, copy of storage)", "mp-craft"),
         F("mp.portSharing", "multiplayer: players' Ports on one cable join their networks; the wrench makes a Port private", "playthrough"),
+        F("links.shippingBinHome", "a Shipping Link on the farm's main Shipping Bin ships from the owner's home network with no wire (a farmhand with no network at home: the farmhouse's)", "shipping-bin"),
+        F("links.stuckMachine", "a linked machine stuck looking busy, or claimed by an autocraft job that ended, is put right and fed again", "stuck-furnace"),
         F("progression.gates", "each tier letter waits for its last missing requirement", "playthrough"),
     };
 

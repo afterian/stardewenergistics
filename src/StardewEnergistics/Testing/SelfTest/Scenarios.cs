@@ -71,6 +71,8 @@ internal static class Scenarios
         new("heavy-cable", "Heavy Cable lays, changes colour, hides and picks up", FeatureScenarios.HeavyCable),
         new("disk-upgrade", "Crafting a disk from the tier below keeps its ID and contents", FeatureScenarios.DiskUpgrade, ThrowawayOnly: true),
         new("shipping-link", "Shipping Link ships from storage into the farm's bin in the evening", FeatureScenarios.ShippingLink, ThrowawayOnly: true),
+        new("shipping-bin", "A Shipping Link on the farm's main Shipping Bin ships from the home network without wire, for the host and a farmhand", FeatureScenarios.ShippingBinHome, ThrowawayOnly: true),
+        new("stuck-furnace", "A linked Furnace stuck looking busy (or claimed by an ended autocraft job) is put right and fed again", FeatureScenarios.StuckFurnace),
         new("power-feed", "Power Feed moves a Lightning Rod's battery into the Power Rack", FeatureScenarios.PowerFeed),
         new("wireless", "Wireless Terminal opens the network from anywhere in the building", FeatureScenarios.Wireless),
         new("keep-stock", "Advanced Crafting Rack keeps an item in stock overnight", FeatureScenarios.KeepInStock, ThrowawayOnly: true),
