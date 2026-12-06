@@ -143,18 +143,23 @@ internal static class RecipeSource
         return ok;
     }
 
-    /// <summary>Items that are an ingredient of a recipe this farmer knows (by item ID or category).</summary>
-    public static System.Func<ItemKey, bool> IngredientFilter(Farmer farmer, IMonitor? monitor = null)
+    /// <summary>
+    /// Items that are an ingredient of a recipe this farmer knows (by item ID or category): crafting recipes, or
+    /// with <paramref name="cooking"/> the cooking recipes (the kitchen).
+    /// </summary>
+    public static System.Func<ItemKey, bool> IngredientFilter(Farmer farmer, IMonitor? monitor = null, bool cooking = false)
     {
         var ids = new HashSet<string>();
         var categories = new HashSet<int>();
-        foreach (string name in farmer.craftingRecipes.Keys)
+        var known = cooking ? farmer.cookingRecipes.Keys : farmer.craftingRecipes.Keys;
+        var data = cooking ? CraftingRecipe.cookingRecipes : CraftingRecipe.craftingRecipes;
+        foreach (string name in known)
         {
-            if (!CraftingRecipe.craftingRecipes.ContainsKey(name))
+            if (!data.ContainsKey(name))
                 continue;
             try
             {
-                foreach (string ingredient in new CraftingRecipe(name, false).recipeList.Keys)
+                foreach (string ingredient in new CraftingRecipe(name, cooking).recipeList.Keys)
                 {
                     if (int.TryParse(ingredient, out int n) && n < 0)
                         categories.Add(n);

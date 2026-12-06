@@ -101,6 +101,7 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | keep-stock | A keep-in-stock rule starts a job overnight and tops the item up (launched only) |
 | mp-progression | Each player earns their own tiers: a network's tiers go to its owner only (farmhouse = host), the old farm-wide list is shared out once, gates read the player's own list |
 | mp-disks | A disk crafted bigger by a farmhand gets its new limits on the host (never smaller); the host marks a full Storage Rack for farmhands' markers and clears it when there's room |
+| kitchen | Cooking at the stove: a cooking page in a building with a powered network sees that network's cooking ingredients (not other items), cooks a Fried Egg from network Eggs, and puts the rest back on close; the online farmhand's kitchen checkout, host side |
 | mp-craft | Online farmhand Terminal crafting, host side: the checkout takes only the player's recipe ingredients out of storage, a Chest crafts from it, closing puts the rest back; the autocraft copy shows the stock |
 | mp-terminal | Online farmhand Terminal with whole items, host side: flavoured jelly shows as a row with its disk; jelly put in the farmhand's to-host box is stored with its flavour; taking a row gives one back with its flavour; a stale row takes nothing; with no network the item goes back to the farmhand's to-player box with the reason |
 | save | Mod save data and the game's own location XML keep wire, disks and block data |

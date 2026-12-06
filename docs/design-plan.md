@@ -89,6 +89,7 @@ A first network is a Computer Core in the player home, then a sub computer for e
   - **Pull**: every 10 minutes the network empties the chest into storage (everything, or only listed items). A drop-off chest.
   - **Push**: every 10 minutes the network tops the chest up to each listed item's amount. A supply chest beside a workbench or kitchen.
   - Pull and Push chests aren't part of storage and only run while the network has power.
+- **Kitchen** (2026-12-06): cooking at the stove uses the cooking ingredients in the building's powered network, alongside the fridge and mini-fridges. Unused ingredients go back when the cooking page closes. Works for farmhands in their cabins.
 
 ### Machines (configured, never automatic)
 
