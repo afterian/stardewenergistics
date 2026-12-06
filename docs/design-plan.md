@@ -155,7 +155,7 @@ Recipes are first-pass; tune in playtests.
 | Machine Link | 3 | Feeds and empties a machine group, per its settings | 1 Gold Processor + 2 Iron Bar |
 | Shipping Link | 3 | Ships above set amounts each night | 1 Machine Link + 1 Gold Bar |
 | Crafting Rack | 4 | Beside the Core; runs one autocraft job | 2 Gold Processor + 2 Gold Bar + 1 Diamond |
-| Network Port | 2 | Building outside wall; joins its network to the farmhouse | 2 Copper Processor + 5 Copper Wire + 2 Copper Bar |
+| Network Port | 2 | Building outside wall; joins its network to the farmhouse | 1 Copper Bar |
 | Power Feed | 5 | Wire to Lightning Rods / Solar Panels; batteries go to the Power Rack | 1 Gold Processor + 2 Iridium Bar |
 | Wireless Terminal | 5 | Terminal anywhere on the farm and in linked buildings | Network Terminal + 1 Iridium Processor + 1 Battery Pack |
 | Advanced Crafting Rack | 6 | Cross-building chains, cooking, keep-in-stock, schedules | Crafting Rack + 2 Iridium Processor + 5 Qi Gems |

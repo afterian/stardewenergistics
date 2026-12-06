@@ -36,7 +36,7 @@ internal sealed class ContentInjector
         new(Ids.NetworkTerminal, "NetworkTerminal", "network-terminal.png", true, 400, TierId.T2SimpleStorage, $"{Ids.CopperProcessor} 2 {RefinedQuartz} 1 {CopperBar} 1"),
         new(Ids.ChestLink, "ChestLink", "chest-link.png", false, 80, TierId.T2SimpleStorage, $"{Ids.CopperProcessor} 1 {CopperBar} 1"),
         new(Ids.CopperDisk, "CopperDisk", "copper-disk.png", false, 120, TierId.T2SimpleStorage, $"{CopperBar} 2 {Ids.CopperProcessor} 1"),
-        new(Ids.NetworkPort, "NetworkPort", "network-port.png", true, 300, TierId.T2SimpleStorage, $"{Ids.CopperProcessor} 2 {Ids.CopperWire} 5 {CopperBar} 2"),
+        new(Ids.NetworkPort, "NetworkPort", "network-port.png", true, 300, TierId.T2SimpleStorage, $"{CopperBar} 1"),
         // T3
         new(Ids.GoldProcessor, "GoldProcessor", "gold-processor.png", false, 250, TierId.T3Automation, ""),
         new(Ids.HeavyCable, "HeavyCable", "heavy-cable-tiles.png", false, 15, TierId.T3Automation, $"{Ids.CopperWire} 2 {IronBar} 1 {Cloth} 1", Yield: 10, SpriteIndex: 15),
