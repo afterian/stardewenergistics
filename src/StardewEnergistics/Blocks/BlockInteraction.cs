@@ -303,7 +303,11 @@ internal sealed class BlockInteraction
             helper.Input.Suppress(button);
             if (linked)
             {
-                Hud(T("link.already"));
+                // One Link per bin: it ships from its owner's network and pays them. Say whose it is.
+                long owner = ShippingLinkService.OwnerOf(bin.modData);
+                Hud(owner == Game1.player.UniqueMultiplayerID
+                    ? T("link.already")
+                    : T("link.already.bin", new { name = Game1.GetPlayer(owner)?.Name ?? "?" }));
                 return true;
             }
             bin.modData[Ids.Data.ShippingLink] = "1";
@@ -319,6 +323,9 @@ internal sealed class BlockInteraction
         if (!linked)
             return false;
         helper.Input.Suppress(button);
+        // A Link put on before 0.7.2 has no owner: it becomes the Link of whoever sets it up first.
+        if (!bin.modData.ContainsKey(Ids.Data.LinkOwner))
+            bin.modData[Ids.Data.LinkOwner] = Game1.player.UniqueMultiplayerID.ToString();
         OpenSettingsMenu(location, tile, bin.modData, shipping: true, T("link.title.shipping"));
         return true;
     }

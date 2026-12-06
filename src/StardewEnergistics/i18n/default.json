@@ -75,6 +75,8 @@
   "link.copied": "Settings copied.",
   "link.pasted": "Settings pasted.",
   "link.none": "Not set up yet: add at least one item.",
+  "link.anyFlavour": "{{name}} (every flavour)",
+  "link.already.bin": "This bin's Shipping Link is {{name}}'s: it ships from their network and pays them. For your own, put a Shipping Link on a Mini-Shipping Bin with wire under it in your house.",
   "link.shipped": "Shipping Links put {{count}} items in the shipping bin.",
 
   // Network messages
@@ -155,7 +157,7 @@
   "mail.T1.title": "Processor Press",
   "mail.T1.text": "Hi @! Thanks for stopping by to chat.^^I've been tinkering with a little press that squeezes bars and quartz into chips. I call them processors. You can also make copper wire with them in mind.^^Here's how to build both. Let me know what you make!^^   -Maru",
   "mail.T2.title": "Farm computer",
-  "mail.T2.text": "@!^^You've made a lot of processors! Want to put them to work?^^Build a Computer Core, put a Storage Rack and a Power Rack beside it, and run wire to a Terminal and your chests. Disks hold your items, and the Terminal can craft from everything on the network.^^Battery Packs keep it running for about two weeks each.^^   -Maru",
+  "mail.T2.text": "@!^^You've made a lot of processors! Want to put them to work?^^Build a Computer Core, put a Storage Rack and a Power Rack beside it, and run wire to a Terminal and your chests. Disks hold your items, and the Terminal can craft from everything on the network.^^Battery Packs keep it running for about two weeks each.^^Got things outside, like the Shipping Bin? A Network Port right beside your house, on wire, brings the outdoor wire into your house network.^^   -Maru",
 
   // M4 autocrafting
   "item.CraftingRack.name": "Crafting Rack",
@@ -197,7 +199,7 @@
   "item.PowerFeed.name": "Power Feed",
   "item.PowerFeed.description": "Use on a Lightning Rod or Solar Panel with wire under it. Its Battery Packs go straight into your Power Racks.",
   "mail.T5.title": "Linked buildings",
-  "mail.T5.text": "@!^^Your farm's getting big! Put a Network Port right outside each building, on wire, and run cable to a Port beside the farmhouse. Every building joins up and any Terminal sees it all.^^There's a Wireless Terminal for your pocket too, and a Power Feed for Lightning Rods and Solar Panels.^^   -Maru",
+  "mail.T5.text": "@!^^Your farm's getting big! Put one of those Network Ports right outside each building, on wire, and run cable to the Port beside the farmhouse. Every building joins up and any Terminal sees it all.^^There's a Wireless Terminal for your pocket too, and a Power Feed for Lightning Rods and Solar Panels.^^   -Maru",
   "port.linked": "Network Port joined to {{building}}.",
   "port.noBuilding": "Place the Network Port right beside a building.",
   "port.isShared": "Shared: it joins other players' networks on the same cable. Use the Network Wrench to make it private.",
@@ -349,7 +351,7 @@
   "guide.q.tenChips.text": "Press 5 Copper Processors in all. Once you've done that, reached floor 20 of the Mines and have 2 hearts with Maru, she sends the farm computer blueprints.\n\nTip: each takes 2 hours, so a few presses side by side make them quickly.",
 
   "guide.q.letter2.title": "Read the Farm Computer Letter",
-  "guide.q.letter2.text": "Maru's second letter teaches the Computer Core, Storage Rack, Power Rack, Coal Generator, Network Terminal, Chest Link, Copper Disk and Network Wrench.",
+  "guide.q.letter2.text": "Maru's second letter teaches the Computer Core, Storage Rack, Power Rack, Coal Generator, Network Terminal, Chest Link, Copper Disk, Network Wrench and Network Port.",
   "guide.q.core.title": "A Core Memory",
   "guide.q.core.text": "How to get: craft a Computer Core from Copper Processors, Copper Bars and Refined Quartz.\n\nHow to use: place it inside your farmhouse or a shed. It's the brain: every building gets exactly one. Two Cores on the same wire stop that network until you move one.\n\nClick the Core any time to see what its network holds and how much power is left.",
   "guide.q.disk.title": "Disk-overy",
@@ -390,7 +392,7 @@
   "guide.q.job.text": "Open a Terminal and press Autocraft. Pick a recipe you know, choose how many, and the screen shows what it uses or what's missing. Press Start.\n\nThe network crafts the parts first (and smelts bars), every 10 minutes of game time, and puts the result in storage. The Jobs list shows progress, and Cancel stops a job.\n\nOnly the host and split-screen players can autocraft for now.",
 
   "guide.q.letter5.title": "Read the Linked Buildings Letter",
-  "guide.q.letter5.text": "Maru's fifth letter teaches the Network Port, Iridium Disk, Wireless Terminal and Power Feed.",
+  "guide.q.letter5.text": "Maru's fifth letter teaches the Iridium Processor, Iridium Disk, Wireless Terminal and Power Feed (you have had the Network Port since the second letter).",
   "guide.q.iridiumChip.title": "Iridium Ingenuity",
   "guide.q.iridiumChip.text": "Press an Iridium Processor: put an Iridium Bar in the Processor Press with a Diamond and a Gold Processor in your backpack. It takes two days.",
   "guide.q.port.title": "Bridge over Troubled Soil",

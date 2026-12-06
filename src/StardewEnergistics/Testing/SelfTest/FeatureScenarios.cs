@@ -161,7 +161,7 @@ internal static class FeatureScenarios
     /// <summary>
     /// A Shipping Link on the farm's main Shipping Bin with no wire to a powered network ships from its owner's home
     /// network (here the scratch area stands in for "home"); a farmhand with no network at home ships from the
-    /// farmhouse's; wire beside the bin that leads nowhere doesn't stop it.
+    /// farmhouse's; wire beside the bin that leads nowhere doesn't stop it; flavoured Jelly and Wine ship whole.
     /// </summary>
     public static IEnumerable<object?> ShippingBinHome(SelfTestContext c)
     {
@@ -214,8 +214,35 @@ internal static class FeatureScenarios
             Quest.Evening(c);
             c.CheckEqual("a farmhand's Link ships from the farmhouse's network", before + 25, shippingBin.CountId(Parsnip));
 
+            // Flavoured items are stored whole: "Jelly" and "Wine" on the list ship every flavour, keep-back counts them all.
+            bin.modData[Ids.Data.LinkOwner] = host.ToString();
+            var objects = ItemRegistry.GetObjectTypeDefinition();
+            var blackberryJelly = objects.CreateFlavoredJelly(ItemRegistry.Create<SObject>("(O)410"));
+            blackberryJelly.Stack = 6;
+            var appleJelly = objects.CreateFlavoredJelly(ItemRegistry.Create<SObject>("(O)613"));
+            appleJelly.Stack = 2;
+            var blackberryWine = objects.CreateFlavoredWine(ItemRegistry.Create<SObject>("(O)410"));
+            blackberryWine.Stack = 4;
+            var home = c.StorageAt(terminal.TileLocation)!;
+            foreach (var item in new Item[] { blackberryJelly, appleJelly, blackberryWine })
+                c.Check($"{item.DisplayName} stored", home.Put(item) == null);
+            MachineLinkService.SetSettings(bin.modData, new LinkSettings(
+                new[] { new InputRule(new ItemKey("(O)344", 0)), new InputRule(new ItemKey("(O)348", 0)) },
+                new[] { new KeepBackRule(new ItemKey("(O)344", 0), 3) }, OutputMode.ToStorage, Schedule.AlwaysOn, true));
+            int jellyBefore = shippingBin.CountId("(O)344"), wineBefore = shippingBin.CountId("(O)348");
+            Quest.Evening(c);
+            c.CheckEqual("5 of 8 flavoured Jellies shipped (3 kept back)", jellyBefore + 5, shippingBin.CountId("(O)344"));
+            c.CheckEqual("all 4 Blackberry Wine shipped", wineBefore + 4, shippingBin.CountId("(O)348"));
+            c.CheckEqual("3 Jellies left on the disk", 3, c.StorageAt(terminal.TileLocation)!.Rows().Where(r => r.Display.QualifiedItemId == "(O)344").Sum(r => (int)r.Count));
+            c.Check("the shipped Jelly keeps its flavour", shippingBin.Any(i => i?.QualifiedItemId == "(O)344" && i.Name.Contains("Blackberry")),
+                string.Join(", ", shippingBin.Where(i => i != null).Select(i => i!.Name)));
+            shippingBin.ReduceId("(O)344", shippingBin.CountId("(O)344") - jellyBefore);
+            shippingBin.ReduceId("(O)348", shippingBin.CountId("(O)348") - wineBefore);
+
             // Nowhere to ship from: nothing happens.
             ShippingLinkService.HomeForTest = _ => null;
+            MachineLinkService.SetSettings(bin.modData, new LinkSettings(
+                new[] { new InputRule(new ItemKey(Parsnip, 0)) }, System.Array.Empty<KeepBackRule>(), OutputMode.ToStorage, Schedule.AlwaysOn, true));
             c.StorageAt(terminal.TileLocation)!.Put(ItemRegistry.Create(Parsnip, 10));
             Quest.Evening(c);
             c.CheckEqual("no home network: nothing shipped", before + 25, shippingBin.CountId(Parsnip));

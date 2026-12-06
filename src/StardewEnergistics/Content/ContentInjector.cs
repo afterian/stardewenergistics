@@ -36,6 +36,7 @@ internal sealed class ContentInjector
         new(Ids.NetworkTerminal, "NetworkTerminal", "network-terminal.png", true, 400, TierId.T2SimpleStorage, $"{Ids.CopperProcessor} 2 {RefinedQuartz} 1 {CopperBar} 1"),
         new(Ids.ChestLink, "ChestLink", "chest-link.png", false, 80, TierId.T2SimpleStorage, $"{Ids.CopperProcessor} 1 {CopperBar} 1"),
         new(Ids.CopperDisk, "CopperDisk", "copper-disk.png", false, 120, TierId.T2SimpleStorage, $"{CopperBar} 2 {Ids.CopperProcessor} 1"),
+        new(Ids.NetworkPort, "NetworkPort", "network-port.png", true, 300, TierId.T2SimpleStorage, $"{Ids.CopperProcessor} 2 {Ids.CopperWire} 5 {CopperBar} 2"),
         // T3
         new(Ids.GoldProcessor, "GoldProcessor", "gold-processor.png", false, 250, TierId.T3Automation, ""),
         new(Ids.HeavyCable, "HeavyCable", "heavy-cable-tiles.png", false, 15, TierId.T3Automation, $"{Ids.CopperWire} 2 {IronBar} 1 {Cloth} 1", Yield: 10, SpriteIndex: 15),
@@ -47,7 +48,6 @@ internal sealed class ContentInjector
         new(Ids.CraftingRack, "CraftingRack", "crafting-rack.png", true, 1500, TierId.T4Autocrafting, $"{Ids.GoldProcessor} 2 {GoldBar} 2 {Diamond} 1"),
         // T5
         new(Ids.IridiumProcessor, "IridiumProcessor", "iridium-processor.png", false, 1000, TierId.T5LinkedBuildings, ""),
-        new(Ids.NetworkPort, "NetworkPort", "network-port.png", true, 2000, TierId.T5LinkedBuildings, $"{Ids.IridiumProcessor} 2 {Ids.CopperWire} 5 {GoldBar} 1"),
         new(Ids.IridiumDisk, "IridiumDisk", "iridium-disk.png", false, 4000, TierId.T5LinkedBuildings, $"{Ids.GoldDisk} 1 {IridiumBar} 3 {Ids.IridiumProcessor} 1"),
         new(Ids.WirelessTerminal, "WirelessTerminal", "wireless-terminal.png", false, 3000, TierId.T5LinkedBuildings, $"{Big(Ids.NetworkTerminal)} 1 {Ids.IridiumProcessor} 1 {BatteryPack} 1"),
         new(Ids.PowerFeed, "PowerFeed", "power-feed.png", false, 800, TierId.T5LinkedBuildings, $"{Ids.GoldProcessor} 1 {IridiumBar} 2"),

@@ -199,6 +199,13 @@ internal sealed class LinkSettingsMenu : IClickableMenu
         exitThisMenu();
     }
 
+    /// <summary>Items that come in flavours (Blackberry Jelly, Ancient Fruit Wine…): a Shipping Link ships every flavour of them.</summary>
+    private static readonly HashSet<string> FlavouredIds = new()
+    {
+        "(O)340", "(O)342", "(O)344", "(O)348", "(O)350", "(O)447", "(O)812",
+        "(O)DriedFruit", "(O)DriedMushrooms", "(O)SmokedFish", "(O)SpecificBait",
+    };
+
     public override void receiveLeftClick(int x, int y, bool playSound = true) => Click(x, y, big: false);
 
     public override void receiveRightClick(int x, int y, bool playSound = true) => Click(x, y, big: true);
@@ -264,7 +271,8 @@ internal sealed class LinkSettingsMenu : IClickableMenu
             int rowY = y + i * RowHeight;
             var item = StardewItemKeys.Create(inputs[i].Item, 1);
             item.drawInMenu(b, new Vector2(Left, rowY - 6), 0.8f, 1f, 0.9f, StackDrawType.Hide);
-            b.DrawString(Game1.smallFont, $"{i + 1}. {item.DisplayName}", new Vector2(Left + 64, rowY + 10), Game1.textColor);
+            string name = shipping && FlavouredIds.Contains(inputs[i].Item.QualifiedId) ? i18n.Get("link.anyFlavour", new { name = item.DisplayName }).ToString() : item.DisplayName;
+            b.DrawString(Game1.smallFont, $"{i + 1}. {name}", new Vector2(Left + 64, rowY + 10), Game1.textColor);
             long n = keep.TryGetValue(inputs[i].Item.QualifiedId, out long k) ? k : 0;
             string keepText = i18n.Get("link.keep", new { n });
             b.DrawString(Game1.smallFont, keepText, new Vector2(Left + 12 * 64 - 296, rowY + 10), Game1.textColor);

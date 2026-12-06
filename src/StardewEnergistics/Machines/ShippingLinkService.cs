@@ -114,6 +114,36 @@ internal sealed class ShippingLinkService
         return list;
     }
 
+    /// <summary>
+    /// Takes out of storage everything a Link ships tonight: plain stacks, and whole items such as flavoured Jelly and
+    /// Wine (on disks or in linked chests). "Jelly" on the list ships every flavour; keep-back counts them all together.
+    /// </summary>
+    public static List<Item> TakeToShip(LinkSettings settings, NetworkStorage storage)
+    {
+        var taken = new List<Item>();
+        var ids = settings.Inputs.Select(r => r.Item.QualifiedId).ToHashSet();
+        var rows = storage.Rows().Where(r => ids.Contains(r.Key?.QualifiedId ?? r.Display.QualifiedItemId)).ToList();
+        var plan = ShippingPlanner.Plan(settings, rows.Select(r => new ShipRow(r.Key?.QualifiedId ?? r.Display.QualifiedItemId, r.Key?.Quality ?? r.Display.Quality, r.Count)).ToList());
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            long left = plan[i];
+            while (left > 0)
+            {
+                int n = (int)System.Math.Min(999, left);
+                Item? item = row.Key is { } key ? storage.Take(key, n)
+                    : row.DiskId != null ? storage.TakeWhole(row.DiskId, row.Display, n)
+                    : row.Chest != null ? storage.TakeFromChest(row.Chest, row.Display, n)
+                    : null;
+                if (item == null || item.Stack <= 0)
+                    break;
+                left -= item.Stack;
+                taken.Add(item);
+            }
+        }
+        return taken;
+    }
+
     public void OnDayEnding()
     {
         if (!Context.IsMainPlayer)
@@ -127,24 +157,10 @@ internal sealed class ShippingLinkService
                 continue;
             var bin = Game1.getFarm().getShippingBin(Game1.GetPlayer(source.Owner) ?? Game1.MasterPlayer);
             var storage = NetworkStorage.For(source.Loc, source.Net, disks);
-            foreach (var rule in settings.Inputs)
+            foreach (var item in TakeToShip(settings, storage))
             {
-                var keys = rule.AnyQuality
-                    ? storage.All().Where(a => a.Key.QualifiedId == rule.Item.QualifiedId).Select(a => a.Key).ToList()
-                    : new() { rule.Item };
-                foreach (var key in keys)
-                {
-                    long usable = InputSelector.Usable(settings, storage, key);
-                    while (usable > 0)
-                    {
-                        var item = storage.Take(key, (int)System.Math.Min(999, usable));
-                        if (item == null)
-                            break;
-                        usable -= item.Stack;
-                        shipped += item.Stack;
-                        bin.Add(item);
-                    }
-                }
+                shipped += item.Stack;
+                bin.Add(item);
             }
             source.Link[Ids.Data.LinkState] = "1";
         }
