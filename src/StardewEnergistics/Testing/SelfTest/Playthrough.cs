@@ -536,13 +536,21 @@ internal static class Playthrough
         }
         c.Step($"lay {wire.Count} tiles of wire between the Ports");
         c.Hold(O(Ids.CopperWire), wire.Count + 10);
-        foreach (var t in wire)
+        // Two passes: a tile pressed while the player was briefly busy (a tool swing, a farm animal bumping them…)
+        // is ignored by the mod, as for a real player, so it is pressed again once they're free.
+        for (int pass = 0; pass < 2; pass++)
         {
-            if (!ports.Contains(t))
-                c.ClearTile(farm, t);
-            c.StandBeside(t);
-            c.Hold(O(Ids.CopperWire), wire.Count + 10);
-            c.Input.Press(SButton.MouseLeft, t);
+            foreach (var t in wire.Where(w => !c.S.Wires.For(farm).Has(SelfTestContext.P(w))).ToList())
+            {
+                if (!ports.Contains(t))
+                    c.ClearTile(farm, t);
+                c.StandBeside(t);
+                c.Hold(O(Ids.CopperWire), wire.Count + 10);
+                if (!Context.IsPlayerFree)
+                    yield return Wait.Until(() => Context.IsPlayerFree, $"the player is free to lay wire at {t}", 300);
+                c.Input.Press(SButton.MouseLeft, t);
+            }
+            yield return Wait.Ticks(2);
         }
         c.Check("wire laid between the Ports", wire.All(t => c.S.Wires.For(farm).Has(SelfTestContext.P(t))),
             "missing: " + string.Join(", ", wire.Where(t => !c.S.Wires.For(farm).Has(SelfTestContext.P(t))).Select(t =>

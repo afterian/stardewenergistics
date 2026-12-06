@@ -67,7 +67,7 @@ A first network is a Computer Core in the player home, then a sub computer for e
 
 - Each building (farmhouse, sheds, barns, coops, greenhouse, cellar) has **its own Computer Core** and runs on its own.
 - The outdoor farm needs no Core of its own: outdoor wire runs straight into the farmhouse's Network Port.
-- **Network Port** (T5) mounts on a building's outside wall beside the door. Run Heavy Cable across the farm from one port to the farmhouse's port, and that building's network joins the farmhouse network.
+- **Network Port** (T2 since 2026-12-06; was T5) mounts on a building's outside wall beside the door. Run Heavy Cable across the farm from one port to the farmhouse's port, and that building's network joins the farmhouse network.
 - Once joined, the farmhouse terminal sees every linked building's storage, and crafting can pull ingredients from anywhere. Every Terminal, indoors or outside, reaches all linked subnetworks.
 - **Island Uplink** (endgame) joins the Ginger Island farm, since you can't run wire across the sea.
 
@@ -117,10 +117,10 @@ Components → small storage network in late Spring Y1 → machine automation in
 | Tier | When | Gate | Unlocks |
 | --- | --- | --- | --- |
 | T1 Components | Spring Y1 | Talk to Maru once; she mails the Processor Press blueprint the next morning; Copper Bars + Quartz | Processor Press, Copper Processor, Copper Wire |
-| T2 Simple storage + basic crafting | late Spring Y1 | 5 Copper Processors crafted, Mines level 20, Maru 2 hearts | Computer Core, Storage Rack, Copper Disk, Terminal, Chest Link, Power Rack, Coal Generator, Network Wrench |
+| T2 Simple storage + basic crafting | late Spring Y1 | 5 Copper Processors crafted, Mines level 20, Maru 2 hearts | Computer Core, Storage Rack, Copper Disk, Terminal, Chest Link, Power Rack, Coal Generator, Network Wrench, Network Port |
 | T3 Bigger storage + automation | Summer Y1 | Mines level 80 (Gold), Maru 5 hearts | Gold Processor, Iron and Gold Disks, Machine Link, Shipping Link, Heavy Cable |
 | T4 Autocrafting | Fall Y1 | Mines floor 120, Maru 7 hearts | Crafting Rack, multi-step crafting inside one building |
-| T5 Linked buildings | Winter Y1 – Y2 | Skull Cavern floor 25, Iridium Bars, Maru 8 hearts | Iridium Processor, Network Port, Iridium Disk, Wireless Terminal, Power Feed |
+| T5 Linked buildings | Winter Y1 – Y2 | Skull Cavern floor 25, Iridium Bars, Maru 8 hearts | Iridium Processor, Iridium Disk, Wireless Terminal, Power Feed (joining buildings with the Network Port from T2) |
 | T6 Whole-farm automation | Year 2+ | Ginger Island, Qi's Walnut Room, Qi Gems, a Prismatic Shard | Advanced Crafting Rack, Prismatic Disk, Island Uplink |
 
 - **Recipes arrive by mail** from Maru as friendship rises. Each letter explains what the new parts do.
@@ -155,7 +155,7 @@ Recipes are first-pass; tune in playtests.
 | Machine Link | 3 | Feeds and empties a machine group, per its settings | 1 Gold Processor + 2 Iron Bar |
 | Shipping Link | 3 | Ships above set amounts each night | 1 Machine Link + 1 Gold Bar |
 | Crafting Rack | 4 | Beside the Core; runs one autocraft job | 2 Gold Processor + 2 Gold Bar + 1 Diamond |
-| Network Port | 5 | Building outside wall; joins its network to the farmhouse | 2 Iridium Processor + 5 Copper Wire + 1 Gold Bar |
+| Network Port | 2 | Building outside wall; joins its network to the farmhouse | 1 Copper Bar |
 | Power Feed | 5 | Wire to Lightning Rods / Solar Panels; batteries go to the Power Rack | 1 Gold Processor + 2 Iridium Bar |
 | Wireless Terminal | 5 | Terminal anywhere on the farm and in linked buildings | Network Terminal + 1 Iridium Processor + 1 Battery Pack |
 | Advanced Crafting Rack | 6 | Cross-building chains, cooking, keep-in-stock, schedules | Crafting Rack + 2 Iridium Processor + 5 Qi Gems |
