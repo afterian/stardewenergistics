@@ -94,6 +94,8 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | heavy-cable | Heavy Cable lays, the wrench changes its colour and hides it, a pickaxe picks it up as Heavy Cable |
 | disk-upgrade | Crafting an Iron Disk from a Copper Disk keeps its ID and contents (launched only) |
 | shipping-link | A Shipping Link ships from storage into the farm's Shipping Bin in the evening (launched only) |
+| shipping-bin | A Shipping Link put on the farm's main Shipping Bin remembers who put it on and, with no wire to a powered network (wire beside it that leads nowhere doesn't matter), ships from that player's home network; a farmhand with no network at home ships from the farmhouse's; with no home network nothing ships (launched only) |
+| stuck-furnace | A linked Furnace holding a finished bar that was never marked ready, or marked ready with nothing in it, is left alone once and put right on the next pass, then collected and fed again; a Furnace claimed by an autocraft job that no longer exists is released and its Link takes it back |
 | power-feed | A Power Feed moves a struck Lightning Rod's Battery Pack into the Power Rack; refused elsewhere; wrench removes it |
 | wireless | The Wireless Terminal opens the network; with none it says so |
 | keep-stock | A keep-in-stock rule starts a job overnight and tops the item up (launched only) |

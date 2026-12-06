@@ -78,6 +78,8 @@ namespace StardewEnergistics
             public const string MachineLink = ModDataPrefix + "MachineLink";
             /// <summary>On a Mini-Shipping Bin: "1" when a Shipping Link is attached.</summary>
             public const string ShippingLink = ModDataPrefix + "ShippingLink";
+            /// <summary>On the main Shipping Bin: the player who put its Shipping Link on (it ships from their home network when no wire reaches it).</summary>
+            public const string LinkOwner = ModDataPrefix + "LinkOwner";
             /// <summary>On a linked machine or bin: the Link's settings (JSON).</summary>
             public const string LinkSettings = ModDataPrefix + "LinkSettings";
             /// <summary>On a linked machine: 0 not set up, 1 idle, 2 working, 3 missing input.</summary>

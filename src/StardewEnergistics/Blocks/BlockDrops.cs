@@ -29,7 +29,7 @@ internal sealed class BlockDrops
     private static readonly string[] ContentKeys =
     {
         Ids.Data.RackDisks, Ids.Data.RackCharge, Ids.Data.Fuel, Ids.Data.Jobs,
-        Ids.Data.ChestLink, Ids.Data.MachineLink, Ids.Data.ShippingLink, Ids.Data.PowerFeed,
+        Ids.Data.ChestLink, Ids.Data.MachineLink, Ids.Data.ShippingLink, Ids.Data.LinkOwner, Ids.Data.PowerFeed,
         Ids.Data.LinkSettings, Ids.Data.LinkState, Ids.Data.ForJob, Ids.Data.ChestSettings,
     };
 

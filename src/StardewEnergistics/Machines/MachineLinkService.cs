@@ -63,7 +63,11 @@ internal sealed class MachineLinkService
             RunAll(overnight: false);
             monitor.Log("Machine Links ran early after a machine or Link changed.", LogLevel.Trace);
         };
-        helper.Events.GameLoop.ReturnedToTitle += (_, _) => soon.Clear();
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
+        {
+            soon.Clear();
+            suspects.Clear();
+        };
     }
 
     private void RequestRun()
@@ -128,8 +132,11 @@ internal sealed class MachineLinkService
             monitor.Log($"Machine Links: {machines} machines in {watch.Elapsed.TotalMilliseconds:0.00} ms{(overnight ? " (overnight)" : "")}.", LogLevel.Trace);
     }
 
+    /// <summary>Machines seen stuck on the last pass (location, x, y); repaired if still stuck on the next.</summary>
+    private readonly HashSet<(string, int, int)> suspects = new();
+
     /// <summary>Feeds and empties one Link's group. Returns how many machines it looked at.</summary>
-    private static int RunLink(GameLocation location, SObject link, LinkSettings settings, NetworkStorage storage)
+    private int RunLink(GameLocation location, SObject link, LinkSettings settings, NetworkStorage storage)
     {
         var start = new TilePos((int)link.TileLocation.X, (int)link.TileLocation.Y);
         var group = MachineGroupFinder.Group(start, p => MachineDriver.MachineIdAt(location, p.X, p.Y));
@@ -140,11 +147,30 @@ internal sealed class MachineLinkService
             if (!location.objects.TryGetValue(new Microsoft.Xna.Framework.Vector2(pos.X, pos.Y), out var machine))
                 continue;
 
-            // Busy with an autocraft job: the Crafting Rack handles it.
+            // A machine that sat in a state the game never leaves (busy-looking, never finishing) for two passes in a row
+            // is put right, so it is collected and fed again without breaking and replacing it.
+            if (MachineDriver.IsStuck(machine))
+            {
+                var spot = (location.NameOrUniqueName, pos.X, pos.Y);
+                if (!suspects.Add(spot) && MachineDriver.Repair(machine))
+                {
+                    suspects.Remove(spot);
+                    monitor.Log($"Machine Link: put right a stuck {machine.DisplayName} at {location.NameOrUniqueName} ({pos.X}, {pos.Y}).", LogLevel.Info);
+                }
+            }
+            else if (suspects.Count > 0)
+                suspects.Remove((location.NameOrUniqueName, pos.X, pos.Y));
+
+            // Busy with an autocraft job: the Crafting Rack handles it. A claim on an empty machine is left over
+            // (emptied by hand, or its job ended), so the Link takes the machine back.
             if (machine.modData.ContainsKey(Ids.Data.ForJob))
             {
-                anyWorking = true;
-                continue;
+                if (machine.heldObject.Value != null)
+                {
+                    anyWorking = true;
+                    continue;
+                }
+                machine.modData.Remove(Ids.Data.ForJob);
             }
 
             // Storage full: whatever doesn't fit stays in the machine.

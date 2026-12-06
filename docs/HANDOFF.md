@@ -93,6 +93,10 @@ The Deck playtest found these, fixed in PRs #19–#32. Manual steps: `docs/testi
 - Test mode is off by default; old configs on the Decks switch off once (turn it back on in the mod settings). Self-test launches turn it on. **Not yet self-tested in game:** `deploy\selftest.bat -Only config`.
 - Faster early game: no iron or Battery Packs before T3, Copper Processors take 2 hours from Copper Bar + Quartz, T2 needs 5 of them (see `docs/decisions.md`). **Not yet self-tested in game:** `deploy\selftest.bat -Only press,quest,playthrough`.
 
+## Furnaces and the main Shipping Bin (0.7.2, 2026-12-06)
+
+Playtest: linked Furnaces went stale and a Shipping Link on the outdoor bin did nothing (network indoors). Fixes: autocraft claims on Furnaces are dropped when their job no longer exists (`CraftingService.ReleaseStaleClaims`, every 10 minutes and each morning); Machine Links put right machines stuck in states the game never leaves (`MachineDriver.IsStuck/Repair`, after two passes); a Shipping Link on the main Shipping Bin remembers its owner (`LinkOwner`) and, with no wired powered network, ships from the owner's home network, else the farmhouse's (`ShippingLinkService.Sources`). Scenarios `shipping-bin`, `stuck-furnace`; manual checks at the end of `docs/testing/review-fixes.md`. **Not yet self-tested in game:** `deploy\selftest.bat -Only shipping-bin,stuck-furnace,shipping-link,machine-link,autocraft,playthrough`.
+
 ## Chest Link settings (2026-12-04)
 
 The Network Wrench on a linked chest opens its settings (`UI/ChestLinkMenu.cs`): Storage (default; an item list makes it take only those, before disks), Pull (empties the chest into storage every 10 minutes) or Push (keeps listed items stocked at set amounts). Runs in `Storage/ChestLinkService.cs` on the host; logic and save format in Core (`ChestLinkSettings`, `ChestLinkSettingsCodec`, tests in `ChestLinkTests`); scenario `chest-modes`. Remove is now a button on that screen. **Not yet self-tested in game:** `deploy\selftest.bat -Only chest-link,chest-modes,terminal,playthrough`.

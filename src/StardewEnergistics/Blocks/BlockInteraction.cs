@@ -307,6 +307,7 @@ internal sealed class BlockInteraction
                 return true;
             }
             bin.modData[Ids.Data.ShippingLink] = "1";
+            bin.modData[Ids.Data.LinkOwner] = Game1.player.UniqueMultiplayerID.ToString();
             bin.modData[Ids.Data.LinkState] = MachineLinkService.NotSetUp.ToString();
             Game1.player.reduceActiveItemByOne();
             networks.Invalidate(location);
@@ -357,6 +358,7 @@ internal sealed class BlockInteraction
                 target.Remove(Ids.Data.ShippingLink);
                 target.Remove(Ids.Data.LinkSettings);
                 target.Remove(Ids.Data.LinkState);
+                target.Remove(Ids.Data.LinkOwner);
                 Game1.createItemDebris(ItemRegistry.Create("(O)" + item), tile * 64 + new Vector2(32, 32), -1, location);
                 networks.Invalidate(location);
                 Game1.playSound("hammer");

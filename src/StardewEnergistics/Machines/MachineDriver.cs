@@ -53,6 +53,40 @@ internal static class MachineDriver
         return loaded;
     }
 
+    /// <summary>
+    /// A state the game never leaves on its own, so the machine would sit forever looking busy: marked ready with
+    /// nothing in it, or holding output that is past its time but never marked ready. Casks (which age by days)
+    /// and incubators never count.
+    /// </summary>
+    public static bool IsStuck(SObject machine)
+    {
+        if (machine is StardewValley.Objects.Cask || DataOf(machine)?.IsIncubator == true)
+            return false;
+        if (machine.readyForHarvest.Value && machine.heldObject.Value == null)
+            return true;
+        return machine.heldObject.Value != null && !machine.readyForHarvest.Value && machine.MinutesUntilReady <= 0;
+    }
+
+    /// <summary>
+    /// Puts a stuck machine (see <see cref="IsStuck"/>) back the way the game would have: finished output is
+    /// marked ready to collect, an empty machine is reset to idle. Returns true if anything changed.
+    /// </summary>
+    public static bool Repair(SObject machine)
+    {
+        if (!IsStuck(machine))
+            return false;
+        if (machine.heldObject.Value != null)
+        {
+            machine.readyForHarvest.Value = true;
+            return true;
+        }
+        machine.readyForHarvest.Value = false;
+        machine.MinutesUntilReady = 0;
+        machine.showNextIndex.Value = false;
+        machine.ResetParentSheetIndex();
+        return true;
+    }
+
     /// <summary>Takes finished output out of the machine and restarts it like a player would. Returns it, or null.</summary>
     public static Item? Collect(SObject machine)
     {
