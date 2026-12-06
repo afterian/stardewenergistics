@@ -32,10 +32,24 @@ internal sealed partial class SelfTestContext
         Origin = origin;
         if (Game1.currentLocation != location)
         {
-            var request = Game1.getLocationRequest(location.NameOrUniqueName, location.isStructure.Value);
-            Game1.warpFarmer(request, (int)at.X, (int)at.Y, Game1.up);
-            yield return Wait.Until(() => Game1.currentLocation == location && !Game1.isWarping && !Game1.globalFade && Context.IsPlayerFree,
-                $"arrive at {location.NameOrUniqueName}", 900);
+            // Let any warp still under way finish first: a new warp started during one can be lost.
+            if (Game1.isWarping || Game1.globalFade)
+                yield return Wait.Until(() => !Game1.isWarping && !Game1.globalFade, "the last warp finishes", 600);
+            bool Arrived() => Game1.currentLocation == location && !Game1.isWarping && !Game1.globalFade && Context.IsPlayerFree;
+            for (int attempt = 1; attempt <= 3 && !Arrived(); attempt++)
+            {
+                if (attempt > 1)
+                {
+                    Log($"warp to {location.NameOrUniqueName} didn't arrive ({State()}); trying again", LogLevel.Warn);
+                    Game1.isWarping = false;
+                    Player.CanMove = true;
+                }
+                var request = Game1.getLocationRequest(location.NameOrUniqueName, location.isStructure.Value);
+                Game1.warpFarmer(request, (int)at.X, (int)at.Y, Game1.up);
+                for (int t = 0; t < 600 && !Arrived(); t++)
+                    yield return Wait.Ticks(1);
+            }
+            yield return Wait.Until(Arrived, $"arrive at {location.NameOrUniqueName}", 300);
         }
         yield return Wait.Ticks(2);
         StandAt(at, Game1.up);
