@@ -116,7 +116,7 @@ internal sealed class TerminalController
         }
 
         bool advanced = CraftingService.IsAdvanced(home.Item2);
-        var book = crafting.Book(advanced);
+        var book = crafting.BookFor(home.Item1, home.Item2);
         var craftable = book.Outputs.ToList();
         var backend = new AutocraftBackend(
             Craftable: () => craftable,

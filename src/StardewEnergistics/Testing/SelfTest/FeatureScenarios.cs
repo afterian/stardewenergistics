@@ -267,7 +267,7 @@ internal static class FeatureScenarios
         var (_, rack, _, terminal) = c.BuildBasicNetwork(batteries: 3);
         c.InsertDisk(rack.TileLocation, c.NewDisk());
         var storage = c.StorageAt(terminal.TileLocation)!;
-        storage.Put(ItemRegistry.Create("(O)378", 30));
+        storage.Put(ItemRegistry.Create("(O)378", 60));
         storage.Put(ItemRegistry.Create("(O)382", 10));
 
         var tile = c.T(4, 0);
@@ -312,6 +312,126 @@ internal static class FeatureScenarios
         c.S.Links.OnTimeChanged();
         c.Check("then the Link collects and feeds it again", furnace.heldObject.Value != null && !furnace.readyForHarvest.Value && !furnace.modData.ContainsKey(Ids.Data.ForJob));
         c.CheckEqual("two bars in storage now", 2L, SelfTestContext.Stored(c.StorageAt(terminal.TileLocation), "(O)334"));
+
+        // 4. A farmhand's late "collected" lands after the Link refilled it: empty, still lit and counting down.
+        // The game never counts down an empty machine and won't let a hopper load one that counts, so it froze.
+        c.Require("the Furnace is smelting again", furnace.heldObject.Value != null && furnace.MinutesUntilReady > 0);
+        furnace.heldObject.Value = null;
+        c.Check("empty and counting: seen as stuck", MachineDriver.IsStuck(furnace));
+        c.Check("the game refuses to load it automatically", !furnace.performObjectDropInAction(ItemRegistry.Create("(O)378", 5), true, Game1.MasterPlayer));
+        c.S.Links.OnTimeChanged();
+        c.S.Links.OnTimeChanged();
+        c.Check("empty and counting: reset and fed again", furnace.heldObject.Value != null && furnace.MinutesUntilReady > 0 && !furnace.readyForHarvest.Value,
+            $"held {furnace.heldObject.Value?.Name ?? "nothing"}, minutes {furnace.MinutesUntilReady}");
+        furnace.minutesElapsed(10);
+        c.Check("and it counts down again", furnace.MinutesUntilReady > 0 && furnace.heldObject.Value != null);
+
+        // 5. Cut off from the clock: no location (time never passes) or left hidden by a cutscene (refuses items).
+        furnace.Location = null;
+        int left = furnace.MinutesUntilReady;
+        furnace.minutesElapsed(10);
+        c.Check("with no location its time stands still", furnace.MinutesUntilReady == left);
+        c.S.Links.OnTimeChanged();
+        c.Check("the Link gives it its location back", ReferenceEquals(furnace.Location, c.Loc));
+        furnace.minutesElapsed(10);
+        c.Check("and its time passes again", furnace.MinutesUntilReady < left);
+        furnace.minutesElapsed(600);
+        c.S.Links.OnTimeChanged();
+        furnace.isTemporarilyInvisible = true;
+        furnace.minutesElapsed(600);
+        c.S.Links.OnTimeChanged();
+        c.Check("a Furnace hidden by a cutscene is shown and fed again", !furnace.isTemporarilyInvisible && furnace.heldObject.Value != null && !furnace.readyForHarvest.Value);
+    }
+
+    /// <summary>
+    /// Autocraft runs steps in linked machines besides the Furnace: two Network Wrenches from bars and Quartz press
+    /// their Copper Processors in a linked Processor Press, and Beer brews in a linked Keg. With no linked machine of
+    /// that kind the plan says what's missing instead of waiting for one.
+    /// </summary>
+    public static IEnumerable<object?> AutocraftMachines(SelfTestContext c)
+    {
+        bool learned = !c.Player.craftingRecipes.ContainsKey(Ids.NetworkWrench);
+        if (learned)
+            c.Player.craftingRecipes.Add(Ids.NetworkWrench, 0);
+        try
+        {
+            var (_, rack, _, terminal) = c.BuildBasicNetwork(batteries: 4);
+            c.InsertDisk(rack.TileLocation, c.NewDisk());
+            c.Place(BC(Ids.CraftingRack), c.T(4, 0));
+            var pressTile = c.T(5, 0);
+            var press = c.Place(BC(Ids.ProcessorPress), pressTile)!;
+            c.LayWire(new[] { c.T(6, 0) });
+            var kegTile = c.T(6, 0);
+            var keg = c.Place("(BC)12", kegTile)!;
+            c.S.Networks.Invalidate(c.Loc);
+            var storage = c.StorageAt(terminal.TileLocation)!;
+            storage.Put(ItemRegistry.Create(CopperBar, 6));
+            storage.Put(ItemRegistry.Create(Quartz, 2));
+            storage.Put(ItemRegistry.Create("(O)262", 1)); // Wheat
+
+            var wrench = new ItemKey(O(Ids.NetworkWrench), 0);
+            var beer = new ItemKey("(O)346", 0);
+            var n = c.NetworkAt(c.T(0, 0))!;
+            var before = c.S.Crafting.Plan(c.Nets, n, wrench, 2);
+            c.Check("with no linked press, the plan says Copper Processors are missing",
+                !before.CanRun && before.Missing.Any(m => m.Item.QualifiedId == O(Ids.CopperProcessor)),
+                string.Join(", ", before.Missing.Select(m => $"{m.Count} {m.Item.QualifiedId}")));
+            c.Check("with no linked Keg, Beer can't be planned", !c.S.Crafting.Plan(c.Nets, n, beer, 1).CanRun);
+
+            foreach (var t in new[] { pressTile, kegTile })
+            {
+                c.StandBeside(t);
+                c.Hold(O(Ids.MachineLink));
+                c.Action(t);
+            }
+            c.Require("Machine Links on the press and the Keg", press.modData.ContainsKey(Ids.Data.MachineLink) && keg.modData.ContainsKey(Ids.Data.MachineLink));
+            c.S.Networks.Invalidate(c.Loc);
+            n = c.NetworkAt(c.T(0, 0))!;
+
+            var plan = c.S.Crafting.Plan(c.Nets, n, wrench, 2);
+            c.Check("now 2 Network Wrenches can be planned", plan.CanRun, string.Join(", ", plan.Missing.Select(m => $"{m.Count} {m.Item.QualifiedId}")));
+            c.Check("the plan presses Copper Processors first",
+                plan.Steps.FirstOrDefault()?.Recipe is { } first && CraftingService.MachineOf(first) == BC(Ids.ProcessorPress) && plan.Steps[0].Times == 2,
+                string.Join(" > ", plan.Steps.Select(st => $"{st.Recipe.Id} x{st.Times}")));
+            c.Require("wrench job starts", c.S.Crafting.Start(c.Nets, n, wrench, 2) == null);
+            c.Require("beer job starts", c.S.Crafting.Start(c.Nets, n, beer, 1) == null);
+            yield return null;
+
+            int pressed = 0;
+            // One Crafting Rack works one job at a time: the wrenches first, then the Beer.
+            for (int i = 0; i < 16 && (SelfTestContext.Stored(c.StorageAt(terminal.TileLocation), O(Ids.NetworkWrench)) < 2
+                || SelfTestContext.Stored(c.StorageAt(terminal.TileLocation), "(O)346") < 1); i++)
+            {
+                c.S.Networks.Clear();
+                c.S.Crafting.OnTimeChanged();
+                if (press.heldObject.Value != null && !press.readyForHarvest.Value)
+                {
+                    pressed++;
+                    c.Check("the press is claimed by the job", press.modData.ContainsKey(Ids.Data.ForJob));
+                    c.S.Links.OnTimeChanged();
+                    c.Check("its Machine Link leaves a claimed press alone", press.heldObject.Value != null);
+                    press.minutesElapsed(120);
+                }
+                if (keg.heldObject.Value != null && !keg.readyForHarvest.Value)
+                    keg.minutesElapsed(10000);
+                yield return null;
+            }
+            storage = c.StorageAt(terminal.TileLocation)!;
+            c.CheckEqual("the press ran twice", 2, pressed);
+            c.CheckEqual("2 Network Wrenches made", 2L, SelfTestContext.Stored(storage, O(Ids.NetworkWrench)));
+            c.CheckEqual("no Copper Processors left over (both went into wrenches)", 0L, SelfTestContext.Stored(storage, O(Ids.CopperProcessor)));
+            c.CheckEqual("Quartz used by the press", 0L, SelfTestContext.Stored(storage, Quartz));
+            c.CheckEqual("Copper Bars used: 2 pressed, 4 in the wrenches", 0L, SelfTestContext.Stored(storage, CopperBar));
+            c.CheckEqual("Beer brewed in the Keg and stored", 1L, SelfTestContext.Stored(storage, "(O)346"));
+            c.Check("the press and the Keg are free again", !press.modData.ContainsKey(Ids.Data.ForJob) && !keg.modData.ContainsKey(Ids.Data.ForJob));
+            var core = c.Nets.ObjectOf(c.NetworkAt(c.T(0, 0))!.Core!);
+            c.Check("both jobs finished", CraftingService.JobsOf(core).Jobs.All(j => j.Finished));
+        }
+        finally
+        {
+            if (learned)
+                c.Player.craftingRecipes.Remove(Ids.NetworkWrench);
+        }
     }
 
     /// <summary>A Power Feed on a Lightning Rod moves the rod's Battery Pack into the network's Power Rack on the clock.</summary>
