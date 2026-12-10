@@ -12,7 +12,7 @@ namespace StardewEnergistics.Crafting;
 
 /// <summary>
 /// Builds the planner's <see cref="RecipeBook"/> from the crafting recipes any player on the farm knows,
-/// plus the Furnace's smelting rules from Data/Machines.
+/// plus the Furnace's smelting rules and other machines' simple rules from Data/Machines.
 /// Left out: recipes with category ingredients (e.g. "any egg"), big craftable or non-stackable ingredients,
 /// and anything involving storage disks (their contents live outside the item).
 /// </summary>
@@ -44,6 +44,7 @@ internal static class RecipeSource
             }
         }
         recipes.AddRange(FurnaceRules());
+        recipes.AddRange(MachineRules());
 
         if (cooking)
         {
@@ -98,8 +99,41 @@ internal static class RecipeSource
     /// <summary>Simple Furnace rules: one required item and count in, one fixed item out, plus its extra (Coal).</summary>
     public static IEnumerable<RecipeDef> FurnaceRules()
     {
-        if (!DataLoader.Machines(Game1.content).TryGetValue(FurnaceId, out MachineData? data) || data.OutputRules == null)
+        if (!DataLoader.Machines(Game1.content).TryGetValue(FurnaceId, out MachineData? data))
+            return Enumerable.Empty<RecipeDef>();
+        return SimpleRules(FurnaceId, data, RecipeKind.Furnace);
+    }
+
+    /// <summary>
+    /// Every other machine's simple rules (Processor Press, Keg, Cheese Press, Loom, Charcoal Kiln…): one required item
+    /// in, one fixed plain item out. Rules by tag or category (fruit into wine), flavoured or random output, and casks
+    /// or incubators are left out. Autocraft only uses them where the network has that machine linked.
+    /// </summary>
+    public static IEnumerable<RecipeDef> MachineRules()
+    {
+        foreach (var (id, data) in DataLoader.Machines(Game1.content))
+        {
+            if (id == FurnaceId || !id.StartsWith("(BC)") || data.IsIncubator || id == "(BC)" + VanillaIds.CaskBig)
+                continue;
+            List<RecipeDef> rules;
+            try
+            {
+                rules = SimpleRules(id, data, RecipeKind.Machine).ToList();
+            }
+            catch (System.Exception)
+            {
+                continue; // odd data from another mod: leave that machine out
+            }
+            foreach (var r in rules)
+                yield return r;
+        }
+    }
+
+    private static IEnumerable<RecipeDef> SimpleRules(string machineId, MachineData data, RecipeKind kind)
+    {
+        if (data.OutputRules == null)
             yield break;
+        bool press = machineId == "(BC)" + Ids.ProcessorPress;
 
         var extras = (data.AdditionalConsumedItems ?? new())
             .Select(e => Qualify(e.ItemId) is { } q ? new ItemAmount(new ItemKey(q), e.RequiredCount) : (ItemAmount?)null)
@@ -107,8 +141,12 @@ internal static class RecipeSource
 
         foreach (var rule in data.OutputRules)
         {
-            var output = rule.OutputItem?.FirstOrDefault();
-            if (output?.ItemId == null || output.OutputMethod != null || Qualify(output.ItemId) is not { } outId || !IsStackable(outId))
+            if (rule.OutputItem == null || rule.OutputItem.Count != 1)
+                continue; // several outputs means a choice or chance (e.g. the Recycling Machine)
+            var output = rule.OutputItem[0];
+            if (output?.ItemId == null || !string.IsNullOrEmpty(output.Condition) || output.RandomItemId?.Count > 0
+                || output.PreserveId != null || output.CopyColor || (output.OutputMethod != null && !press)
+                || Qualify(output.ItemId) is not { } outId || !IsStackable(outId))
                 continue;
             int outCount = System.Math.Max(1, output.MinStack);
             foreach (var trigger in rule.Triggers ?? new())
@@ -116,11 +154,14 @@ internal static class RecipeSource
                 if (!trigger.Trigger.HasFlag(MachineOutputTrigger.ItemPlacedInMachine) || trigger.RequiredItemId == null
                     || (trigger.RequiredTags?.Count ?? 0) > 0 || !string.IsNullOrEmpty(trigger.Condition))
                     continue;
-                if (Qualify(trigger.RequiredItemId) is not { } inId)
+                if (Qualify(trigger.RequiredItemId) is not { } inId || inId == outId || !IsStackable(inId))
                     continue;
                 var inputs = new List<ItemAmount> { new(new ItemKey(inId), System.Math.Max(1, trigger.RequiredCount)) };
                 inputs.AddRange(extras);
-                yield return new RecipeDef($"furnace:{inId}", inputs, new ItemAmount(new ItemKey(outId), outCount), RecipeKind.Furnace);
+                if (press && ProcessorPressOutput.ExtrasByBar.TryGetValue(inId, out var parts))
+                    inputs.AddRange(parts.Select(p => new ItemAmount(new ItemKey(p.Id), p.Count)));
+                string recipeId = kind == RecipeKind.Furnace ? $"furnace:{inId}" : MachineRecipes.IdFor(machineId, inId);
+                yield return new RecipeDef(recipeId, inputs, new ItemAmount(new ItemKey(outId), outCount), kind);
             }
         }
     }

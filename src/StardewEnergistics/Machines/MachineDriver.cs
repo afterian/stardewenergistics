@@ -54,9 +54,16 @@ internal static class MachineDriver
     }
 
     /// <summary>
-    /// A state the game never leaves on its own, so the machine would sit forever looking busy: marked ready with
-    /// nothing in it, or holding output that is past its time but never marked ready. Casks (which age by days)
-    /// and incubators never count.
+    /// A state the game never leaves on its own, so the machine would sit forever looking busy:
+    /// <list type="bullet">
+    /// <item>marked ready with nothing in it;</item>
+    /// <item>holding output that is past its time but never marked ready;</item>
+    /// <item>empty but still counting down (a Keg that doesn't wobble, a Furnace lit without flames). The game only
+    /// counts down while a machine holds something, and refuses automatic loading while it counts, so it stays put
+    /// until broken. In multiplayer this happens when a farmhand collects a machine that the host's Link has just
+    /// collected and refilled: the farmhand's "now empty" arrives after the refill.</item>
+    /// </list>
+    /// Casks (which age by days) and incubators never count.
     /// </summary>
     public static bool IsStuck(SObject machine)
     {
@@ -64,7 +71,9 @@ internal static class MachineDriver
             return false;
         if (machine.readyForHarvest.Value && machine.heldObject.Value == null)
             return true;
-        return machine.heldObject.Value != null && !machine.readyForHarvest.Value && machine.MinutesUntilReady <= 0;
+        if (machine.heldObject.Value == null)
+            return machine.MinutesUntilReady > 0;
+        return !machine.readyForHarvest.Value && machine.MinutesUntilReady <= 0;
     }
 
     /// <summary>
@@ -85,6 +94,27 @@ internal static class MachineDriver
         machine.showNextIndex.Value = false;
         machine.ResetParentSheetIndex();
         return true;
+    }
+
+    /// <summary>
+    /// Clears what stops the game from running a machine at all, on the host: an object that lost its location
+    /// (its time never passes), or one left hidden by a cutscene in a place the host hasn't walked into since
+    /// (it refuses every item). Returns what was fixed, or null.
+    /// </summary>
+    public static string? Reattach(SObject machine, GameLocation location)
+    {
+        string? fixedWhat = null;
+        if (!ReferenceEquals(machine.Location, location))
+        {
+            machine.Location = location;
+            fixedWhat = "location";
+        }
+        if (machine.isTemporarilyInvisible)
+        {
+            machine.isTemporarilyInvisible = false;
+            fixedWhat = fixedWhat == null ? "hidden by a cutscene" : fixedWhat + ", hidden by a cutscene";
+        }
+        return fixedWhat;
     }
 
     /// <summary>Takes finished output out of the machine and restarts it like a player would. Returns it, or null.</summary>

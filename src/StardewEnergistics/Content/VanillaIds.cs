@@ -24,6 +24,9 @@ internal static class VanillaIds
     /// <summary>Big craftable ID of the Furnace.</summary>
     public const string FurnaceBig = "13";
 
+    /// <summary>Big craftable ID of the Cask (ages by days; never an autocraft step).</summary>
+    public const string CaskBig = "163";
+
     public static string Obj(string id) => "(O)" + id;
 
     public static string Big(string id) => "(BC)" + id;
