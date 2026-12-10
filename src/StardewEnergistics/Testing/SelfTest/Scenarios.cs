@@ -80,6 +80,7 @@ internal static class Scenarios
         new("mp-progression", "Multiplayer: each player earns their own tiers from the networks they own; old farm-wide tiers are shared out once", MultiplayerScenarios.Progression),
         new("mp-disks", "Multiplayer: a disk crafted bigger by a farmhand gets its new limits on the host; full racks are marked for farmhands", MultiplayerScenarios.Disks),
         new("mp-craft", "Multiplayer: an online farmhand's Terminal crafting checkout and autocraft copy, host side", MultiplayerScenarios.Craft),
+        new("kitchen", "Cooking at the stove uses the building's network storage; an online farmhand's kitchen checkout, host side", KitchenScenario.Run),
         new("mp-terminal", "Multiplayer: an online farmhand stores, sees and takes flavoured and other whole items through the host", MultiplayerScenarios.TerminalWhole),
         new("save", "Save data and the game's own save format keep everything", Save),
         new("quest", "Maru's journal letter, tier letters teach recipes, journal goals tick", Quest.Run, ThrowawayOnly: true),
