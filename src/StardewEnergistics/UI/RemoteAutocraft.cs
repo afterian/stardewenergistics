@@ -36,7 +36,7 @@ internal sealed class RemoteAutocraft
         this.tile = tile;
         snap = first;
         stock = CraftNet.StockOf(first);
-        book = crafting.Book(first.Advanced);
+        book = crafting.Book(first.Advanced).WithMachines(first.Machines ?? new List<string>());
         craftable = book.Outputs.ToList();
         lastAsked = Game1.ticks;
     }

@@ -16,7 +16,7 @@ public static class PlayTestCoverage
     public static readonly IReadOnlyList<string> ScenarioIds = new[]
     {
         "coverage", "placement", "wire", "wire-placement", "network", "disks", "terminal", "terminal-view", "capacity", "targeting", "break-rack", "chest-link", "chest-modes",
-        "power", "power-day", "machine-link", "machine-chain", "autocraft", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link", "shipping-bin", "stuck-furnace",
+        "power", "power-day", "machine-link", "machine-chain", "autocraft", "autocraft-machines", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link", "shipping-bin", "stuck-furnace",
         "power-feed", "wireless", "keep-stock", "mp-progression", "mp-disks", "mp-craft", "mp-terminal", "kitchen", "save", "config", "quest", "playthrough", "showcase",
     };
 
@@ -89,6 +89,7 @@ public static class PlayTestCoverage
         F("power.basics", "batteries, fuel, unpowered networks", "power", "playthrough"),
         F("power.morning", "the morning power pass", "power-day", "playthrough"),
         F("autocraft.job", "autocraft jobs on the game clock", "autocraft", "playthrough"),
+        F("autocraft.machines", "autocraft runs steps in linked machines besides the Furnace (Processor Press, Keg, Cheese Press…), only where that machine is linked", "autocraft-machines"),
         F("autocraft.keepStock", "keep-in-stock overnight", "keep-stock", "playthrough"),
         F("press.refuse", "the press explains missing inputs", "press"),
         F("ports.buildings", "Ports beside the farmhouse and Sheds join one group", "playthrough"),
@@ -105,7 +106,7 @@ public static class PlayTestCoverage
         F("mp.terminalCraft", "multiplayer: online farmhands craft and autocraft at a Terminal through the host (checkout, copy of storage)", "mp-craft"),
         F("mp.portSharing", "multiplayer: players' Ports on one cable join their networks; the wrench makes a Port private", "playthrough"),
         F("links.shippingBinHome", "a Shipping Link on the farm's main Shipping Bin ships from the owner's home network with no wire (a farmhand with no network at home: the farmhouse's)", "shipping-bin"),
-        F("links.stuckMachine", "a linked machine stuck looking busy, or claimed by an autocraft job that ended, is put right and fed again", "stuck-furnace"),
+        F("links.stuckMachine", "a linked machine stuck looking busy (claimed by an ended autocraft job, emptied by a farmhand's late collect while still counting down, cut off from the game clock) is put right and fed again", "stuck-furnace"),
         F("progression.gates", "each tier letter waits for its last missing requirement", "playthrough"),
     };
 

@@ -19,8 +19,9 @@ namespace StardewEnergistics.Crafting;
 
 /// <summary>
 /// Autocrafting (host). Jobs live in the Computer Core's modData. Every 10 game minutes each Crafting Rack
-/// works on one job: craft steps run at once from storage; Furnace steps load free Furnaces that have a
-/// Machine Link (and the Furnaces touching them), and their bars go back to storage when done.
+/// works on one job: craft steps run at once from storage; machine steps (Furnace, Processor Press, Keg…) load
+/// free machines of that kind that have a Machine Link (and the ones touching them), and their output goes back
+/// to storage (or stays with the job as a part) when done.
 /// When a job starts, its ingredients from stock are set aside on the job (<see cref="JobReserve"/>), out of
 /// network storage, and the parts it makes stay there too; only the finished item goes to storage.
 /// Leftovers and a cancelled job's items go back. Jobs saved before this (not reserved) use storage as they go.
@@ -86,7 +87,21 @@ internal sealed class CraftingService
     private static bool HasRack(Network n) => n.OfKind(BlockKind.CraftingRack).Any() || IsAdvanced(n);
 
     public CraftPlan Plan(LocationNetworks loc, Network n, ItemKey target, int count) =>
-        planner.Plan(target, count, Book(IsAdvanced(n)), NetworkStorage.For(loc, n, disks));
+        planner.Plan(target, count, BookFor(loc, n), NetworkStorage.For(loc, n, disks));
+
+    /// <summary>
+    /// The recipes this network can run: its Book, with machine recipes only for machines it has linked
+    /// (so a job never waits for a Keg or Processor Press that isn't there).
+    /// </summary>
+    public RecipeBook BookFor(LocationNetworks loc, Network n) => Book(IsAdvanced(n)).WithMachines(MachineKinds(loc, n));
+
+    /// <summary>Qualified IDs of the machines with a Machine Link that this network's autocraft can use.</summary>
+    public static HashSet<string> MachineKinds(LocationNetworks loc, Network n) =>
+        LinkedMachines(loc, n, IsAdvanced(n)).Select(m => m.QualifiedItemId).ToHashSet();
+
+    /// <summary>The machine a step runs in (Furnace or another linked machine), or null for crafting and cooking.</summary>
+    public static string? MachineOf(RecipeDef r) =>
+        r.Kind == RecipeKind.Furnace ? RecipeSource.FurnaceId : MachineRecipes.MachineOf(r);
 
     /// <summary>Starts a job. Returns null on success, or the reason it can't start.</summary>
     public string? Start(LocationNetworks loc, Network n, ItemKey target, int count)
@@ -164,7 +179,7 @@ internal sealed class CraftingService
                 var storage = NetworkStorage.For(loc, n, disks);
                 foreach (var due in StockKeeper.Due(rules, storage, queue))
                 {
-                    var plan = planner.Plan(due.Item, due.Count, Book(true), storage);
+                    var plan = planner.Plan(due.Item, due.Count, BookFor(loc, n), storage);
                     if (!plan.CanRun || plan.Steps.Take(plan.Steps.Count - 1).Any(st => !RecipeSource.IsStackable(st.Recipe.Out.Item.QualifiedId)))
                         continue;
                     SetAside(queue.Add(due, plan), plan, storage);
@@ -265,10 +280,10 @@ internal sealed class CraftingService
     {
         var queue = JobsOf(core);
         var storage = NetworkStorage.For(loc, n, disks);
-        var furnaces = LinkedFurnaces(loc, n, allBuildings: IsAdvanced(n));
+        var machines = LinkedMachines(loc, n, allBuildings: IsAdvanced(n));
 
-        // Bring finished bars back and credit their jobs.
-        foreach (var f in furnaces)
+        // Bring finished output (bars, processors, beer…) back and credit their jobs.
+        foreach (var f in machines)
         {
             if (!f.modData.TryGetValue(Ids.Data.ForJob, out string? tag))
                 continue;
@@ -284,7 +299,7 @@ internal sealed class CraftingService
             if (output == null)
                 continue;
             var job = int.TryParse(tag, out int id) ? queue.Jobs.FirstOrDefault(j => j.Id == id) : null;
-            bool forStep = job?.Current is { } step && step.Recipe.Kind == RecipeKind.Furnace && step.Recipe.Out.Item.QualifiedId == output.QualifiedItemId;
+            bool forStep = job?.Current is { } step && MachineRecipes.RunsInMachine(step.Recipe) && step.Recipe.Out.Item.QualifiedId == output.QualifiedItemId;
             bool part = forStep && job!.Reserved && !job.IsLastStep && !job.Finished;
             if (forStep)
                 queue.Report(job!, System.Math.Max(1, output.Stack / System.Math.Max(1, job!.Current!.Recipe.Out.Count)));
@@ -299,8 +314,8 @@ internal sealed class CraftingService
         {
             if (job.Current is not { } step)
                 continue;
-            if (step.Recipe.Kind == RecipeKind.Furnace)
-                LoadFurnaces(job, step, furnaces, storage);
+            if (MachineOf(step.Recipe) is { } machineId)
+                LoadMachines(job, step, machines.Where(m => m.QualifiedItemId == machineId).ToList(), storage);
             else
                 queue.Report(job, RunCrafts(job, step.Recipe, System.Math.Min(job.RunsLeft, MaxRunsPerTick), storage, loc.Location, core.TileLocation));
 
@@ -317,17 +332,17 @@ internal sealed class CraftingService
         SaveJobs(core, queue);
     }
 
-    /// <summary>Furnaces with a Machine Link, and every Furnace touching them, in this network and any joined by Ports.</summary>
-    private static List<SObject> LinkedFurnaces(LocationNetworks home, Network homeNet, bool allBuildings)
+    /// <summary>Machines with a Machine Link, and every machine of their kind touching them, in this network and any joined by Ports.</summary>
+    private static List<SObject> LinkedMachines(LocationNetworks home, Network homeNet, bool allBuildings)
     {
         var list = new List<SObject>();
         foreach (var (loc, n) in home.Manager.Members(home, homeNet))
         {
-            // Another building with its own Crafting Rack uses its own Furnaces.
+            // Another building with its own Crafting Rack uses its own machines.
             if (!allBuildings && n != homeNet && n.Working && HasRack(n))
                 continue;
             var seen = new HashSet<Vector2>();
-            foreach (var link in loc.ObjectsOf(n, BlockKind.MachineLink).Where(o => o.QualifiedItemId == RecipeSource.FurnaceId))
+            foreach (var link in loc.ObjectsOf(n, BlockKind.MachineLink).Where(MachineDriver.IsMachine))
             {
                 var start = new TilePos((int)link.TileLocation.X, (int)link.TileLocation.Y);
                 foreach (var p in MachineGroupFinder.Group(start, t => MachineDriver.MachineIdAt(loc.Location, t.X, t.Y)))
@@ -341,7 +356,7 @@ internal sealed class CraftingService
         return list;
     }
 
-    private static void LoadFurnaces(CraftJob job, CraftStep step, List<SObject> furnaces, NetworkStorage storage)
+    private static void LoadMachines(CraftJob job, CraftStep step, List<SObject> furnaces, NetworkStorage storage)
     {
         string tag = job.Id.ToString();
         int inFlight = furnaces.Count(f => f.modData.TryGetValue(Ids.Data.ForJob, out string? t) && t == tag);
@@ -354,7 +369,8 @@ internal sealed class CraftingService
             if (!MachineDriver.IsIdle(f) || f.modData.ContainsKey(Ids.Data.ForJob))
                 continue;
 
-            // A reserved job hands this run's ore and Coal to storage just long enough for the Furnace to take them.
+            // A reserved job hands this run's input and extras (ore and Coal, bar and Quartz…) to storage just long
+            // enough for the machine to take them.
             var lent = job.Reserved ? Lend(job, step.Recipe.In, storage) : new List<(ItemKey Key, int Count)>();
             var key = storage.All()
                 .Where(k => k.Key.QualifiedId == main.Item.QualifiedId && k.Key.PreserveId == null && k.Key.Color == null && k.Count >= main.Count)

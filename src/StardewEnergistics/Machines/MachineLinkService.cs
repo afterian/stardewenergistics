@@ -67,6 +67,7 @@ internal sealed class MachineLinkService
         {
             soon.Clear();
             suspects.Clear();
+            progress.Clear();
         };
     }
 
@@ -135,6 +136,37 @@ internal sealed class MachineLinkService
     /// <summary>Machines seen stuck on the last pass (location, x, y); repaired if still stuck on the next.</summary>
     private readonly HashSet<(string, int, int)> suspects = new();
 
+    /// <summary>Working machines' countdown when last seen (location, x, y) → (minutes left, game minute), to spot a clock that stopped.</summary>
+    private readonly Dictionary<(string, int, int), (int Left, long At)> progress = new();
+
+    private static long GameMinute => Game1.stats.DaysPlayed * 1440L + Utility.ConvertTimeToMinutes(Game1.timeOfDay);
+
+    /// <summary>
+    /// Logs (once per stall) a working machine whose countdown hasn't moved in two game hours although the game
+    /// should be running it, with its state, so a playtest log shows what's wrong.
+    /// </summary>
+    private void WatchProgress(GameLocation location, TilePos pos, SObject machine)
+    {
+        var spot = (location.NameOrUniqueName, pos.X, pos.Y);
+        if (machine.heldObject.Value == null || machine.readyForHarvest.Value || machine.MinutesUntilReady <= 0 || !machine.ShouldTimePassForMachine())
+        {
+            progress.Remove(spot);
+            return;
+        }
+        long now = GameMinute;
+        if (!progress.TryGetValue(spot, out var seen) || seen.Left != machine.MinutesUntilReady)
+        {
+            progress[spot] = (machine.MinutesUntilReady, now);
+            return;
+        }
+        if (now - seen.At >= 120)
+        {
+            monitor.Log($"Machine Link: {machine.DisplayName} at {location.NameOrUniqueName} ({pos.X}, {pos.Y}) hasn't counted down in {now - seen.At} minutes "
+                + $"(holds {machine.heldObject.Value.Name}, {machine.MinutesUntilReady} min left, in {machine.Location?.NameOrUniqueName ?? "no location"}).", LogLevel.Warn);
+            progress[spot] = (machine.MinutesUntilReady, now);
+        }
+    }
+
     /// <summary>Feeds and empties one Link's group. Returns how many machines it looked at.</summary>
     private int RunLink(GameLocation location, SObject link, LinkSettings settings, NetworkStorage storage)
     {
@@ -146,6 +178,10 @@ internal sealed class MachineLinkService
         {
             if (!location.objects.TryGetValue(new Microsoft.Xna.Framework.Vector2(pos.X, pos.Y), out var machine))
                 continue;
+
+            if (MachineDriver.Reattach(machine, location) is { } fixedWhat)
+                monitor.Log($"Machine Link: {machine.DisplayName} at {location.NameOrUniqueName} ({pos.X}, {pos.Y}) was cut off from the game clock ({fixedWhat}); put right.", LogLevel.Info);
+            WatchProgress(location, pos, machine);
 
             // A machine that sat in a state the game never leaves (busy-looking, never finishing) for two passes in a row
             // is put right, so it is collected and fed again without breaking and replacing it.

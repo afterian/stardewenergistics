@@ -119,6 +119,8 @@ internal sealed class CraftNet
         public List<RowDto> Rows { get; set; } = new();
         public string? Jobs { get; set; }
         public string? Rules { get; set; }
+        /// <summary>Linked machines the network's autocraft can use (qualified IDs), for its machine recipes.</summary>
+        public List<string> Machines { get; set; } = new();
     }
 
     public static string CheckoutId(long playerId) => CheckoutPrefix + playerId;
@@ -543,6 +545,7 @@ internal sealed class CraftNet
                 .Select(r => new RowDto { ItemId = r.Key!.Value.QualifiedId, Quality = r.Key.Value.Quality, Count = r.Count }).ToList(),
             Jobs = core != null ? JobQueueCodec.Encode(CraftingService.JobsOf(core)) : null,
             Rules = StockRuleCodec.Encode(CraftingService.StockRulesOf(home.Loc, home.Net)),
+            Machines = CraftingService.MachineKinds(home.Loc, home.Net).ToList(),
         };
     }
 

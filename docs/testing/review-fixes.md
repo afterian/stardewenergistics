@@ -75,3 +75,9 @@ Bug: some blocks answered from further away than the machines beside them. With 
 3. Sleep. Next morning: the items above the keep-back amount were shipped from your house's storage (the Terminal shows fewer), and you were paid for them.
 4. A Furnace with a Machine Link that had stopped being fed and looked stuck: within 20 game minutes its bar goes to storage and it starts smelting again, without breaking it. The SMAPI log says "put right a stuck Furnace" if it was in a stuck state.
 5. Start an autocraft job that smelts bars, then cancel it while the Furnaces are working: when they finish, their Machine Link collects the bars and feeds them again.
+
+## Stuck machines and autocraft with machines (0.7.4, 2026-12-10)
+
+1. As a farmhand, with Kegs and Furnaces on Machine Links: leave the building, come back, and collect a few by hand while the Links are running. Any Keg that stops wobbling, or Furnace lit with no flames, starts again within about 20 game minutes without breaking it. The SMAPI log says "put right a stuck ...".
+2. Link a Processor Press. Open the Terminal, then Autocraft, and pick something that needs Copper Processors (say Network Wrench) with Copper Bars and Quartz in storage but no processors: the plan presses them first. Start it: the press fills, and its processors go into the wrenches.
+3. Link a Keg with Wheat in storage and autocraft Beer: the Keg brews it and the Beer goes to storage. Pick the Keg up and the Autocraft screen no longer offers Beer.
