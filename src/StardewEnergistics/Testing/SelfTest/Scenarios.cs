@@ -74,6 +74,7 @@ internal static class Scenarios
         new("shipping-link", "Shipping Link ships from storage into the farm's bin in the evening", FeatureScenarios.ShippingLink, ThrowawayOnly: true),
         new("shipping-bin", "A Shipping Link on the farm's main Shipping Bin ships from the home network without wire, for the host and a farmhand", FeatureScenarios.ShippingBinHome, ThrowawayOnly: true),
         new("stuck-furnace", "A linked Furnace stuck looking busy (claimed by an ended autocraft job, emptied by a late farmhand collect, cut off from the clock) is put right and fed again", FeatureScenarios.StuckFurnace),
+        new("cellar-port", "A Network Port in the cellar and one in the farmhouse join the cellar to the house network; without the house's Port it is on its own", FeatureScenarios.CellarPort, ThrowawayOnly: true),
         new("power-feed", "Power Feed moves a Lightning Rod's battery into the Power Rack", FeatureScenarios.PowerFeed),
         new("wireless", "Wireless Terminal opens the network from anywhere in the building", FeatureScenarios.Wireless),
         new("keep-stock", "Advanced Crafting Rack keeps an item in stock overnight", FeatureScenarios.KeepInStock, ThrowawayOnly: true),
