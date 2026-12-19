@@ -84,7 +84,7 @@ Bug: some blocks answered from further away than the machines beside them. With 
 
 ## Cellar Port (0.7.5, 2026-12-19)
 
-1. In the farmhouse, put a Network Port on the wire of your house network. Go down to the cellar, lay some wire, put a Network Port on it and a Terminal (or Chest Link, or Machine Link on a Cask-free machine) on the same wire. No Core needed in the cellar.
+1. In the farmhouse, put a Network Port on the wire of your house network. Go down to the cellar, lay some wire, put a Network Port on it and a Terminal (or a Chest Link or Machine Link) on the same wire. No Core needed in the cellar.
 2. Click the cellar's Port: it says it joined the farmhouse. The cellar's Terminal shows your house storage, and machines linked in the cellar are fed from it.
 3. Pick up the house's Port: clicking the cellar's Port now says to put one in the house, and the cellar's Terminal has no power.
 4. As a farmhand with an upgraded cabin: the same works between your cabin and its cellar.
