@@ -102,6 +102,7 @@ public static class PlayTestCoverage
         F("mp.disks", "multiplayer: farmhand-upgraded disks get their limits on the host; full racks marked for farmhands", "mp-disks"),
         F("mp.terminalWhole", "multiplayer: online farmhands store, see and take every item type (flavoured jams and wines, enchanted tools, rings…) at a Terminal", "mp-terminal"),
         F("links.chain", "a chain of machines on one Machine Link fills without re-placing; outputs with their own state (jam, wine) go into storage; a machine placed later joins", "machine-chain"),
+        F("links.noDupes", "a machine that uses the last of an item uses it up: the network makes exactly what its ingredients allow", "machine-link", "autocraft-machines"),
         F("mp.terminalCraft", "multiplayer: online farmhands craft and autocraft at a Terminal through the host (checkout, copy of storage)", "mp-craft"),
         F("mp.portSharing", "multiplayer: players' Ports on one cable join their networks; the wrench makes a Port private", "playthrough"),
         F("links.shippingBinHome", "a Shipping Link on the farm's main Shipping Bin ships from the owner's home network with no wire (a farmhand with no network at home: the farmhouse's)", "shipping-bin"),

@@ -84,7 +84,7 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | chest-modes | Wrench opens Chest Link settings; mode button, backpack item and amount buttons work and save on close; Pull empties a chest (all, or listed items only) into storage; Push tops listed items up to their amount and refills after use; Pull/Push chests aren't storage; a Storage list takes its items before the disks and nothing else |
 | power | No batteries = unpowered; a battery powers it; fuel lifts a morning outage; unconnected Power Rack warns |
 | power-day | Morning power pass takes one day's use (launched only) |
-| machine-link | Unconfigured Link does nothing; configured one loads a Furnace from storage, collects the bar, reloads |
+| machine-link | Unconfigured Link does nothing; configured one loads a Furnace from storage, collects the bar, reloads; 15 ore make exactly 3 bars and then the Furnace stays empty; the last Coal is used up too |
 | machine-chain | A chain of Preserves Jars on one Link all fill; a jar already holding finished jam is emptied into storage (jam kept whole, flavour and all) and refilled; a jar placed beside the chain later fills without being re-placed; every jar's jam is stored |
 | autocraft | Crafting Rack makes 20 Copper Wire from storage; too big a job is refused |
 | tools | A Pickaxe stores on a disk and comes back as a working tool |

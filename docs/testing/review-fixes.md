@@ -81,3 +81,8 @@ Bug: some blocks answered from further away than the machines beside them. With 
 1. As a farmhand, with Kegs and Furnaces on Machine Links: leave the building, come back, and collect a few by hand while the Links are running. Any Keg that stops wobbling, or Furnace lit with no flames, starts again within about 20 game minutes without breaking it. The SMAPI log says "put right a stuck ...".
 2. Link a Processor Press. Open the Terminal, then Autocraft, and pick something that needs Copper Processors (say Network Wrench) with Copper Bars and Quartz in storage but no processors: the plan presses them first. Start it: the press fills, and its processors go into the wrenches.
 3. Link a Keg with Wheat in storage and autocraft Beer: the Keg brews it and the Beer goes to storage. Pick the Keg up and the Autocraft screen no longer offers Beer.
+
+## Machines duplicating inputs (0.7.6, 2026-12-24)
+
+1. Put exactly 5 Copper Ore and 5 Coal in storage with a Furnace on a Machine Link set to Copper Ore: it smelts one bar, the ore goes to 0 and the Furnace then stays empty.
+2. Put one fruit in storage with a linked Keg or Preserves Jar set to it: you get one Wine or Jelly, and the fruit doesn't come back.

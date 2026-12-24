@@ -707,6 +707,33 @@ internal static class Scenarios
         c.CheckEqual("bar collected into storage", 1L, SelfTestContext.Stored(storage, CopperBarQ));
         c.Check("Furnace reloaded", furnace.heldObject.Value != null && !furnace.readyForHarvest.Value);
         c.CheckEqual("more ore used", 5L, SelfTestContext.Stored(storage, CopperOre));
+        yield return null;
+
+        c.Step("the last ore is used up, then nothing more is made (it used to come back and smelt forever)");
+        for (int pass = 0; pass < 5; pass++)
+        {
+            if (furnace.heldObject.Value != null && !furnace.readyForHarvest.Value)
+                furnace.minutesElapsed(600);
+            c.S.Links.OnTimeChanged();
+        }
+        storage = c.StorageAt(c.T(3, 0))!;
+        c.CheckEqual("no ore left", 0L, SelfTestContext.Stored(storage, CopperOre));
+        c.CheckEqual("15 ore made exactly 3 bars", 3L, SelfTestContext.Stored(storage, CopperBarQ));
+        c.CheckEqual("3 Coal used", 2L, SelfTestContext.Stored(storage, CoalQ));
+        c.Check("Furnace is empty with no ore", furnace.heldObject.Value == null, furnace.heldObject.Value?.Name ?? "empty");
+
+        c.Step("the last Coal (an extra) is used up too");
+        storage.Put(ItemRegistry.Create(CopperOre, 15));
+        for (int pass = 0; pass < 5; pass++)
+        {
+            c.S.Links.OnTimeChanged();
+            if (furnace.heldObject.Value != null && !furnace.readyForHarvest.Value)
+                furnace.minutesElapsed(600);
+        }
+        storage = c.StorageAt(c.T(3, 0))!;
+        c.CheckEqual("2 Coal smelted 10 ore", 5L, SelfTestContext.Stored(storage, CopperOre));
+        c.CheckEqual("no Coal left", 0L, SelfTestContext.Stored(storage, CoalQ));
+        c.CheckEqual("5 bars in all", 5L, SelfTestContext.Stored(storage, CopperBarQ));
     }
 
     private static IEnumerable<object?> Autocraft(SelfTestContext c)
