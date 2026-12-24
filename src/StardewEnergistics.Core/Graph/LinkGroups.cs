@@ -119,3 +119,19 @@ public static class FarmLinks
     /// <summary>The virtual node for one owner's Ports on one outdoor cable.</summary>
     public static string LaneId(string conduit, long owner) => $"{conduit}#lane{owner}";
 }
+
+/// <summary>
+/// Network Ports indoors join a house and its cellar (the cellar has no outside wall for a Port): every network in the
+/// cellar with a Port on it joins every network in the house above with a Port on it. A cellar network without a Core
+/// then runs on the house's power, like outdoor wire.
+/// </summary>
+public static class CellarLinks
+{
+    public static IEnumerable<(string A, string B)> Edges(IEnumerable<string> housePortNetworks, IEnumerable<string> cellarPortNetworks)
+    {
+        var house = housePortNetworks.Distinct().ToList();
+        foreach (string cellar in cellarPortNetworks.Distinct())
+            foreach (string h in house)
+                yield return (h, cellar);
+    }
+}

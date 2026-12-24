@@ -13,6 +13,7 @@ using StardewEnergistics.UI;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
+using StardewValley.Locations;
 using StardewValley.Objects;
 using SObject = StardewValley.Object;
 
@@ -570,8 +571,7 @@ internal sealed class BlockInteraction
     {
         if (!location.IsOutdoors)
         {
-            RackSlots.ShowFrame(port, 0);
-            Hud(T("port.outdoorsOnly"));
+            ShowIndoorPort(location, tile, port);
             return;
         }
         var building = NetworkManager.BuildingBeside(location, tile);
@@ -584,6 +584,32 @@ internal sealed class BlockInteraction
         RackSlots.ShowFrame(port, 1);
         Hud(T("port.linked", new { building = indoors.DisplayName }));
         Hud(T(port.modData.ContainsKey(Ids.Data.PortPrivate) ? "port.isPrivate" : "port.isShared"));
+    }
+
+    /// <summary>
+    /// A Port indoors joins a cellar and the house above it, when each has a Port on its wire. Anywhere else indoors it
+    /// does nothing and says where Ports go.
+    /// </summary>
+    private void ShowIndoorPort(GameLocation location, Vector2 tile, SObject port)
+    {
+        GameLocation? other = location is Cellar ? NetworkManager.HouseOfCellar(location) : NetworkManager.CellarOf(location);
+        if (other == null)
+        {
+            RackSlots.ShowFrame(port, 0);
+            Hud(T("port.outdoorsOnly"));
+            return;
+        }
+        var here = networks.For(location);
+        var n = here.NetworkAt(tile);
+        var otherIds = networks.For(other).Graph.Networks.Select(x => x.Id).ToHashSet();
+        bool joined = n != null && networks.GroupOf(n) is { } group && group.Members.Any(otherIds.Contains);
+        RackSlots.ShowFrame(port, joined ? 1 : 0);
+        if (n == null)
+            Hud(T("port.noWire"));
+        else if (joined)
+            Hud(T("port.linked", new { building = other.DisplayName }));
+        else
+            Hud(T(location is Cellar ? "port.cellarNeedsHouse" : "port.houseNeedsCellar"));
     }
 
     /// <summary>

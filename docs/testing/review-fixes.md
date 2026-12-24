@@ -86,3 +86,10 @@ Bug: some blocks answered from further away than the machines beside them. With 
 
 1. Put exactly 5 Copper Ore and 5 Coal in storage with a Furnace on a Machine Link set to Copper Ore: it smelts one bar, the ore goes to 0 and the Furnace then stays empty.
 2. Put one fruit in storage with a linked Keg or Preserves Jar set to it: you get one Wine or Jelly, and the fruit doesn't come back.
+
+## Cellar Port (0.7.7, 2026-12-24)
+
+1. In the farmhouse, put a Network Port on the wire of your house network. Go down to the cellar, lay some wire, put a Network Port on it and a Terminal (or a Chest Link or Machine Link) on the same wire. No Core needed in the cellar.
+2. Click the cellar's Port: it says it joined the farmhouse. The cellar's Terminal shows your house storage, and machines linked in the cellar are fed from it.
+3. Pick up the house's Port: clicking the cellar's Port now says to put one in the house, and the cellar's Terminal has no power.
+4. As a farmhand with an upgraded cabin: the same works between your cabin and its cellar.

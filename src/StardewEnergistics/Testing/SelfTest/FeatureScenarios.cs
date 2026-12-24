@@ -463,6 +463,103 @@ internal static class FeatureScenarios
         c.Check("the wrench takes the Power Feed off", !rod.modData.ContainsKey(Ids.Data.PowerFeed));
     }
 
+    /// <summary>
+    /// A Network Port in the cellar and one in the farmhouse, each on its own wire, join the cellar to the house: a
+    /// Terminal in the cellar with no Core of its own sees the house's storage and runs on its power. Clicking a Port
+    /// says what it joined; with the house's Port gone the cellar is on its own again and its Port says what's missing.
+    /// </summary>
+    public static IEnumerable<object?> CellarPort(SelfTestContext c)
+    {
+        var house = Game1.getLocationFromName("FarmHouse") as StardewValley.Locations.FarmHouse;
+        c.Require("the farmhouse", house != null);
+        var cellar = Networks.NetworkManager.CellarOf(house!) ?? Game1.getLocationFromName("Cellar") as StardewValley.Locations.Cellar;
+        c.Require("the farmhouse has a cellar", cellar != null);
+        c.CheckEqual("the cellar is the farmhouse's", house!.NameOrUniqueName, Networks.NetworkManager.HouseOfCellar(cellar!)?.NameOrUniqueName);
+        string Linked(GameLocation to) => c.Helper.Translation.Get("port.linked", new { building = to.DisplayName });
+
+        var placed = new List<(GameLocation Loc, Microsoft.Xna.Framework.Vector2 Tile)>();
+        var wired = new List<(GameLocation Loc, Microsoft.Xna.Framework.Vector2 Tile)>();
+        try
+        {
+            // Upstairs: Core, Storage Rack with a disk, Power Rack with batteries and a Port, on one row of wire.
+            var up = c.FindFreeRow(house, 5);
+            c.Require("free floor in the farmhouse for a network", up != null);
+            foreach (object? s in c.Visit(house, up!.Value, up.Value + new Microsoft.Xna.Framework.Vector2(1, 1))) yield return s;
+            c.LayWire(c.Row(0, 0, 4));
+            wired.AddRange(c.Row(0, 0, 4).Select(t => ((GameLocation)house, t)));
+            foreach (var (id, x) in new[] { (Ids.ComputerCore, 0), (Ids.StorageRack, 1), (Ids.PowerRack, 2), (Ids.NetworkPort, 4) })
+            {
+                c.Require($"{id} placed in the farmhouse", c.Place(BC(id), c.T(x, 0)) != null);
+                placed.Add((house, c.T(x, 0)));
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                c.StandBeside(c.T(2, 0));
+                c.Hold(Battery);
+                c.Action(c.T(2, 0));
+            }
+            c.InsertDisk(c.T(1, 0), c.NewDisk());
+            c.S.Networks.Clear();
+            var houseNet = c.NetworkAt(c.T(0, 0));
+            c.Require("the farmhouse network is powered", houseNet != null && c.S.Power.IsPowered(c.Nets, houseNet), houseNet == null ? "no network" : c.S.Power.Describe(c.Nets, houseNet));
+            c.Check("12 Parsnips stored upstairs", c.StorageAt(c.T(0, 0))!.Put(ItemRegistry.Create(Parsnip, 12)) == null);
+            var housePort = c.T(4, 0);
+            c.StandBeside(housePort);
+            c.Hold(Parsnip);
+            c.Action(housePort);
+            c.Check("with no Port in the cellar, the house's Port says to put one there", c.Showed(c.T("port.houseNeedsCellar")), c.Messages());
+
+            // Downstairs: a Port and a Terminal on wire, no Core.
+            var down = c.FindFreeRow(cellar!, 3);
+            c.Require("free floor in the cellar", down != null);
+            foreach (object? s in c.Visit(cellar!, down!.Value, down.Value + new Microsoft.Xna.Framework.Vector2(1, 1))) yield return s;
+            c.LayWire(c.Row(0, 0, 2));
+            wired.AddRange(c.Row(0, 0, 2).Select(t => ((GameLocation)cellar!, t)));
+            foreach (var (id, x) in new[] { (Ids.NetworkPort, 0), (Ids.NetworkTerminal, 2) })
+            {
+                c.Require($"{id} placed in the cellar", c.Place(BC(id), c.T(x, 0)) != null);
+                placed.Add((cellar!, c.T(x, 0)));
+            }
+            c.S.Networks.Clear();
+            var cellarNet = c.NetworkAt(c.T(2, 0));
+            c.Require("the cellar's wire is a network", cellarNet != null);
+            var group = c.S.Networks.GroupOf(cellarNet!);
+            c.Check("the cellar joins the farmhouse network", group != null && group.Members.Contains(houseNet!.Id) && group.Members.Contains(cellarNet!.Id),
+                group == null ? "no group" : string.Join(", ", group.Members));
+            c.CheckEqual("the farmhouse leads the group", houseNet!.Id, group?.Primary);
+            c.Check("the cellar runs on the farmhouse's power", c.S.Power.IsPowered(c.Nets, cellarNet!));
+            c.CheckEqual("the cellar's Terminal sees the 12 Parsnips upstairs", 12L, SelfTestContext.Stored(c.StorageAt(c.T(2, 0)), Parsnip));
+            var menu = c.OpenTerminal(c.T(2, 0));
+            c.Check("the cellar's Terminal opens", menu != null, Game1.activeClickableMenu?.GetType().Name ?? "no menu");
+            c.CloseMenu();
+            c.StandBeside(c.T(0, 0));
+            c.Hold(Parsnip);
+            c.Action(c.T(0, 0));
+            c.Check("clicking the cellar's Port says it joined the farmhouse", c.Showed(Linked(house)), c.Messages());
+
+            // Without the house's Port the cellar is on its own.
+            house.objects.Remove(housePort);
+            placed.RemoveAll(p => p.Loc == house && p.Tile == housePort);
+            c.S.Networks.Clear();
+            cellarNet = c.NetworkAt(c.T(2, 0));
+            c.Check("with the house's Port gone, the cellar is on its own", cellarNet != null && c.S.Networks.GroupOf(cellarNet) is { Members.Count: 1 });
+            c.Check("and isn't powered", cellarNet != null && !c.S.Power.IsPowered(c.Nets, cellarNet));
+            Game1.hudMessages.Clear();
+            c.StandBeside(c.T(0, 0));
+            c.Action(c.T(0, 0));
+            c.Check("its Port says to put one in the house", c.Showed(c.T("port.cellarNeedsHouse")), c.Messages());
+        }
+        finally
+        {
+            foreach (var (loc, tile) in placed)
+                loc.objects.Remove(tile);
+            foreach (var (loc, tile) in wired)
+                c.S.Wires.For(loc).Remove(SelfTestContext.P(tile));
+            c.S.Networks.Clear();
+        }
+        foreach (object? s in c.GoHome()) yield return s;
+    }
+
     /// <summary>The Wireless Terminal opens the network from anywhere in the building; with no network it says so.</summary>
     public static IEnumerable<object?> Wireless(SelfTestContext c)
     {
