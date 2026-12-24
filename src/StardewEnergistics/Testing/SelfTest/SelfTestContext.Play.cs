@@ -348,6 +348,50 @@ internal sealed partial class SelfTestContext
             loc.terrainFeatures.Remove(t);
     }
 
+    /// <summary>
+    /// Takes everything the player put in an indoor location (objects, furniture, flooring, wire) out of the way, so a
+    /// scenario has room and no network of the player's joins in. Returns what puts it all back. For launched-only
+    /// scenarios (nothing is saved), after which the location must hold nothing of the scenario's own.
+    /// </summary>
+    public Action SetAside(GameLocation loc)
+    {
+        // Removing a block makes it drop and forget what it holds, so its data is kept here too.
+        var objects = loc.objects.Pairs.Select(p => (Tile: p.Key, Obj: p.Value, Data: p.Value.modData.Pairs.ToList())).ToList();
+        var furniture = loc.furniture.ToList();
+        var floors = loc.terrainFeatures.Pairs.Select(p => (Tile: p.Key, Feature: p.Value)).ToList();
+        var layer = S.Wires.For(loc);
+        var wire = layer.Tiles.ToList();
+        var debris = loc.debris.ToList();
+
+        foreach (var o in objects)
+            loc.objects.Remove(o.Tile);
+        loc.furniture.Clear();
+        foreach (var f in floors)
+            loc.terrainFeatures.Remove(f.Tile);
+        layer.Clear();
+        S.Networks.Clear();
+        Log($"{loc.NameOrUniqueName}: set aside {objects.Count} objects, {furniture.Count} furniture, {floors.Count} floor tiles, {wire.Count} wire");
+
+        return () =>
+        {
+            foreach (var d in loc.debris.Where(d => !debris.Contains(d)).ToList())
+                loc.debris.Remove(d);
+            foreach (var f in floors)
+                loc.terrainFeatures[f.Tile] = f.Feature;
+            foreach (var f in furniture)
+                loc.furniture.Add(f);
+            foreach (var (tile, obj, data) in objects)
+            {
+                foreach (var (key, value) in data)
+                    obj.modData[key] = value;
+                loc.objects[tile] = obj;
+            }
+            foreach (var (tile, kind) in wire)
+                layer.Restore(tile, kind);
+            S.Networks.Clear();
+        };
+    }
+
     /// <summary>True if the tile and its four neighbours have no wire or mod block, so new blocks there join nothing of the player's.</summary>
     public bool AwayFromNetworks(GameLocation loc, Vector2 t, ISet<Vector2>? own = null)
     {
