@@ -97,9 +97,13 @@ The Deck playtest found these, fixed in PRs #19–#32. Manual steps: `docs/testi
 
 The cellar had no way to join the house (Ports only worked outside beside a building). Now a Network Port on wire in the cellar and one on wire in the house above join the two (`Core/Graph/CellarLinks`, `NetworkManager.HouseOfCellar/CellarOf`, tests in `CellarLinksTests`). The cellar needs no Core; without one it runs on the house's power. Clicking an indoor Port says what it joined or where the other Port goes. Scenario `cellar-port`. **Not yet self-tested in game:** `deploy\selftest.bat -Only cellar-port,playthrough`.
 
+## New recipes in Autocraft at once (0.7.8, 2026-12-24)
+
+The recipe list behind Autocraft (`CraftingService.Book`) only refreshed when the clock changed, so a recipe just learned could be missing for up to 10 game minutes. It now also refreshes when any player's known recipes change. Scenario `autocraft` learns Copper Wire and plans it in the same instant.
+
 ## Machines duplicating inputs (0.7.6, 2026-12-24)
 
-Playtest: linked machines kept making output without using anything up. Cause: when a machine used the whole stack it was handed (the last ore, one fruit, and every autocraft machine run, which hands over the exact amount), the game drops the stack from its inventory but leaves its `Stack` number unchanged, and `MachineDriver.Load` put it back in storage by that number. `Load` now offers the input in the same inventory as the extras, as a hopper does, and only returns what is still in it. Scenarios `machine-link` and `autocraft-machines` run storage dry and count. **Not yet self-tested in game:** `deploy\selftest.bat -Only machine-link,machine-chain,autocraft,autocraft-machines,press,keep-stock,playthrough`.
+Playtest: linked machines kept making output without using anything up. Cause: when a machine used the whole stack it was handed (the last ore, one fruit, and every autocraft machine run, which hands over the exact amount), the game drops the stack from its inventory but leaves its `Stack` number unchanged, and `MachineDriver.Load` put it back in storage by that number. `Load` now offers the input in the same inventory as the extras, as a hopper does, and only returns what is still in it. Scenarios `machine-link` and `autocraft-machines` run storage dry and count. Self-tested in game on the PC (2026-12-24); not yet on the Decks or with an online farmhand.
 
 ## Stuck machines, autocraft with machines (0.7.4, 2026-12-10)
 

@@ -86,7 +86,7 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | power-day | Morning power pass takes one day's use (launched only) |
 | machine-link | Unconfigured Link does nothing; configured one loads a Furnace from storage, collects the bar, reloads; 15 ore make exactly 3 bars and then the Furnace stays empty; the last Coal is used up too |
 | machine-chain | A chain of Preserves Jars on one Link all fill; a jar already holding finished jam is emptied into storage (jam kept whole, flavour and all) and refilled; a jar placed beside the chain later fills without being re-placed; every jar's jam is stored |
-| autocraft | Crafting Rack makes 20 Copper Wire from storage; too big a job is refused |
+| autocraft | Copper Wire can be planned right after its recipe is learned (no time passing); Crafting Rack makes 20 Copper Wire from storage; too big a job is refused |
 | tools | A Pickaxe stores on a disk and comes back as a working tool |
 | whole-items | An enchanted Pickaxe and sword, a ring, a hat, boots, flavoured wine, a coloured flower and a mod-tagged item store whole and come back identical; space is counted and freed; a disk can't go in a disk |
 | config | Test mode is off in a new config; an old config.json is updated once (test mode off, Coal moved to 20, the old default 5 becomes 20, a custom value is kept); switching test mode back on after that sticks |

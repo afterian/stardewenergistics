@@ -20,14 +20,20 @@ internal static class RecipeSource
 {
     public const string FurnaceId = "(BC)" + VanillaIds.FurnaceBig;
 
-    /// <param name="cooking">Also include cooking recipes any farmer knows (Advanced Crafting Rack).</param>
-    public static RecipeBook Build(IMonitor? monitor = null, bool cooking = false)
+    /// <summary>Names of the crafting (or cooking) recipes any player on the farm knows.</summary>
+    public static HashSet<string> KnownNames(bool cooking)
     {
         var known = new HashSet<string>();
         foreach (var farmer in Game1.getAllFarmers())
-            foreach (string name in farmer.craftingRecipes.Keys)
+            foreach (string name in (cooking ? farmer.cookingRecipes : farmer.craftingRecipes).Keys)
                 known.Add(name);
+        return known;
+    }
 
+    /// <param name="known">Crafting recipes to include (<see cref="KnownNames"/>).</param>
+    /// <param name="dishes">Cooking recipes to include (Advanced Crafting Rack), or null for none.</param>
+    public static RecipeBook Build(IMonitor? monitor, IReadOnlyCollection<string> known, IReadOnlyCollection<string>? dishes)
+    {
         var recipes = new List<RecipeDef>();
         foreach (string name in known.OrderBy(n => n))
         {
@@ -46,12 +52,8 @@ internal static class RecipeSource
         recipes.AddRange(FurnaceRules());
         recipes.AddRange(MachineRules());
 
-        if (cooking)
+        if (dishes != null)
         {
-            var dishes = new HashSet<string>();
-            foreach (var farmer in Game1.getAllFarmers())
-                foreach (string name in farmer.cookingRecipes.Keys)
-                    dishes.Add(name);
             foreach (string name in dishes.OrderBy(n => n))
             {
                 if (!CraftingRecipe.cookingRecipes.ContainsKey(name))
