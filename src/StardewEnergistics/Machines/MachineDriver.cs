@@ -42,14 +42,16 @@ internal static class MachineDriver
         if (item == null)
             return false;
 
-        var extras = ExtrasInventory(machine, key, storage, take: true);
-        bool loaded = WithAutoLoad(extras, () => machine.performObjectDropInAction(item, false, Game1.MasterPlayer));
+        // The input goes in the same inventory as the extras, as when a hopper loads a machine. When the machine uses a
+        // whole stack, the game takes the item out of that inventory but leaves its Stack as it was, so only what is
+        // still in the inventory is unused (putting the input back by its Stack duplicated it).
+        var offered = ExtrasInventory(machine, key, storage, take: true);
+        offered.Add(item);
+        bool loaded = WithAutoLoad(offered, () => machine.performObjectDropInAction(item, false, Game1.MasterPlayer));
 
         // Put back whatever wasn't used.
-        if (item.Stack > 0)
-            storage.Put(item);
-        foreach (var extra in extras.Where(e => e != null && e.Stack > 0).ToList())
-            storage.Put(extra!);
+        foreach (var unused in offered.Where(i => i != null && i.Stack > 0).ToList())
+            storage.Put(unused!);
         return loaded;
     }
 
