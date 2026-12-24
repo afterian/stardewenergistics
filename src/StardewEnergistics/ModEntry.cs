@@ -62,6 +62,8 @@ namespace StardewEnergistics
             craftNet.Register();
             var terminal = new TerminalController(helper, Monitor, networks, disks, power, textures, terminalNet, crafting, craftNet);
             terminal.Register();
+            var kitchen = new Crafting.KitchenService(helper, Monitor, networks, disks, power, craftNet);
+            kitchen.Register();
 
             var renderer = new WireRenderer(wires, textures, networks, power, config, Monitor);
             renderer.Patch(harmony);
@@ -114,6 +116,7 @@ namespace StardewEnergistics
                 Power = power,
                 Crafting = crafting,
                 CraftNet = craftNet,
+                Kitchen = kitchen,
                 TerminalNet = terminalNet,
                 Links = links,
                 Shipping = shipping,

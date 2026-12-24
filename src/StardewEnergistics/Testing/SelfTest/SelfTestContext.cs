@@ -27,6 +27,7 @@ internal sealed class SelfTestServices
     public PowerService Power { get; init; } = null!;
     public CraftingService Crafting { get; init; } = null!;
     public Multiplayer.CraftNet CraftNet { get; init; } = null!;
+    public Crafting.KitchenService Kitchen { get; init; } = null!;
     public Multiplayer.TerminalNet TerminalNet { get; init; } = null!;
     public MachineLinkService Links { get; init; } = null!;
     public ShippingLinkService Shipping { get; init; } = null!;

@@ -31,6 +31,8 @@ namespace StardewEnergistics.Multiplayer;
 internal sealed class CraftNet
 {
     private const string OpenType = "CraftOpen", ReadyType = "CraftReady", CloseType = "CraftClose";
+    /// <summary>A farmhand opened the kitchen's cooking page: check out cooking ingredients from that building's network.</summary>
+    private const string KitchenOpenType = "KitchenOpen";
     private const string SnapType = "AutoSnap", SnapReplyType = "AutoSnapReply";
     private const string StartType = "AutoStart", CancelType = "AutoCancel", StockType = "AutoStock", DoneType = "AutoDone";
 
@@ -66,6 +68,9 @@ internal sealed class CraftNet
 
     /// <summary>How long a farmhand waits before saying the host hasn't answered (the request stays open).</summary>
     private const int SlowTicks = 60 * 5;
+
+    /// <summary>Finds the network a kitchen in a building cooks from (set by the kitchen service).</summary>
+    public Func<GameLocation, (LocationNetworks Loc, StardewEnergistics.Core.Graph.Network Net)?>? KitchenNetwork { get; set; }
 
     public CraftNet(IModHelper helper, IMonitor monitor, NetworkManager networks, DiskStore disks, PowerService power, CraftingService crafting, string modId)
     {
@@ -209,6 +214,27 @@ internal sealed class CraftNet
         });
     }
 
+    /// <summary>
+    /// Asks the host to check out this player's cooking ingredients from the network in <paramref name="location"/>
+    /// (the kitchen). <paramref name="failed"/> gets an empty message when the building simply has no network.
+    /// </summary>
+    public void OpenKitchenCheckout(GameLocation location, Action<Inventory> ready, Action<string> failed)
+    {
+        long me = Game1.player.UniqueMultiplayerID;
+        var req = new Request { Location = location.NameOrUniqueName, X = -1, Y = -1 };
+        Ask(req, KitchenOpenType, reply =>
+        {
+            var r = (Reply)reply;
+            if (r.Error != null)
+            {
+                failed(r.Error);
+                return;
+            }
+            syncWait = (me, r.Stacks, Game1.ticks, ready);
+            OpenWhenSynced();
+        });
+    }
+
     /// <summary>Stacks in this player's synced checkout, or null if the game hasn't synced it yet (farmhand).</summary>
     private static int? SyncedStacks(long player)
     {
@@ -286,13 +312,14 @@ internal sealed class CraftNet
             switch (e.Type)
             {
                 case OpenType when Context.IsMainPlayer:
+                case KitchenOpenType when Context.IsMainPlayer:
                 {
                     var req = e.ReadAs<Request>();
                     string? error;
                     int stacks = 0;
                     try
                     {
-                        error = HostOpen(req, e.FromPlayerID, out stacks);
+                        error = e.Type == KitchenOpenType ? HostOpenKitchen(req, e.FromPlayerID, out stacks) : HostOpen(req, e.FromPlayerID, out stacks);
                     }
                     catch (Exception ex)
                     {
@@ -406,12 +433,39 @@ internal sealed class CraftNet
         return null;
     }
 
-    /// <summary>Moves this farmer's recipe ingredients from storage into their checkout. Returns the checkout.</summary>
-    internal Inventory FillCheckout(NetworkStorage storage, Farmer farmer, string origin)
+    /// <summary>
+    /// Fills the player's checkout with cooking ingredients from the network in the building they cook in.
+    /// Returns null, "" when the building has no network (nothing to say), or why it can't.
+    /// </summary>
+    private string? HostOpenKitchen(Request req, long player, out int stacks)
+    {
+        stacks = 0;
+        var location = Game1.getLocationFromName(req.Location) ?? Game1.getLocationFromName(req.Location, true);
+        var farmer = Game1.getFarmer(player);
+        if (location == null || farmer == null || KitchenNetwork?.Invoke(location) is not { } home)
+            return "";
+        if (!power.IsPowered(home.Loc, home.Net))
+            return T("network.unpowered");
+        CancelPendingReturn(player);
+        ReturnCheckout(player, "opened again");
+        var inv = FillCheckout(NetworkStorage.For(home.Loc, home.Net, disks), farmer, OriginOf(home.Loc, home.Net), cooking: true);
+        stacks = inv.Count(i => i != null);
+        return null;
+    }
+
+    /// <summary>Where a checkout goes back to: a tile of the network in its location (<see cref="ReturnCheckout"/> reads it).</summary>
+    internal static string OriginOf(LocationNetworks loc, StardewEnergistics.Core.Graph.Network net)
+    {
+        var at = (net.Core ?? net.Blocks[0]).Pos;
+        return $"{loc.Location.NameOrUniqueName}|{at.X}|{at.Y}";
+    }
+
+    /// <summary>Moves this farmer's recipe ingredients (cooking ones for the kitchen) from storage into their checkout. Returns the checkout.</summary>
+    internal Inventory FillCheckout(NetworkStorage storage, Farmer farmer, string origin, bool cooking = false)
     {
         var inv = Checkout(farmer.UniqueMultiplayerID);
         inv.Clear();
-        int stacks = storage.ExtractMatching(inv, RecipeSource.IngredientFilter(farmer, monitor), MaxCheckoutStacks);
+        int stacks = storage.ExtractMatching(inv, RecipeSource.IngredientFilter(farmer, monitor, cooking), MaxCheckoutStacks);
         Game1.getFarm().modData[OriginKey(farmer.UniqueMultiplayerID)] = origin;
         monitor.Log($"Crafting checkout for {farmer.Name}: {stacks} stacks.", LogLevel.Trace);
         return inv;
