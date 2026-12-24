@@ -479,8 +479,14 @@ internal static class FeatureScenarios
 
         var placed = new List<(GameLocation Loc, Microsoft.Xna.Framework.Vector2 Tile)>();
         var wired = new List<(GameLocation Loc, Microsoft.Xna.Framework.Vector2 Tile)>();
+        var putBack = new List<System.Action>();
         try
         {
+            // A lived-in house may have no room, and its own network and Ports would join in.
+            putBack.Add(c.SetAside(house));
+            putBack.Add(c.SetAside(cellar!));
+            yield return Wait.Ticks(2);
+
             // Upstairs: Core, Storage Rack with a disk, Power Rack with batteries and a Port, on one row of wire.
             var up = c.FindFreeRow(house, 5);
             c.Require("free floor in the farmhouse for a network", up != null);
@@ -555,6 +561,8 @@ internal static class FeatureScenarios
                 loc.objects.Remove(tile);
             foreach (var (loc, tile) in wired)
                 c.S.Wires.For(loc).Remove(SelfTestContext.P(tile));
+            foreach (var restore in putBack)
+                restore();
             c.S.Networks.Clear();
         }
         foreach (object? s in c.GoHome()) yield return s;
