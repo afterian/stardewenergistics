@@ -423,6 +423,7 @@ internal static class FeatureScenarios
             c.CheckEqual("Quartz used by the press", 0L, SelfTestContext.Stored(storage, Quartz));
             c.CheckEqual("Copper Bars used: 2 pressed, 4 in the wrenches", 0L, SelfTestContext.Stored(storage, CopperBar));
             c.CheckEqual("Beer brewed in the Keg and stored", 1L, SelfTestContext.Stored(storage, "(O)346"));
+            c.CheckEqual("the Wheat was used, not given back", 0L, SelfTestContext.Stored(storage, "(O)262"));
             c.Check("the press and the Keg are free again", !press.modData.ContainsKey(Ids.Data.ForJob) && !keg.modData.ContainsKey(Ids.Data.ForJob));
             var core = c.Nets.ObjectOf(c.NetworkAt(c.T(0, 0))!.Core!);
             c.Check("both jobs finished", CraftingService.JobsOf(core).Jobs.All(j => j.Finished));
