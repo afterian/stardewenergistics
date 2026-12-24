@@ -271,6 +271,33 @@ internal sealed class NetworkManager
         return null;
     }
 
+    /// <summary>The networks here with a Network Port on them.</summary>
+    private static IEnumerable<string> PortNetworks(LocationNetworks l) =>
+        l.Graph.Networks.Where(n => n.OfKind(BlockKind.Port).Any()).Select(n => n.Id);
+
+    /// <summary>The farmhouse or cabin whose cellar this is (the farmhouse for the first cellar when nobody claims it), or null.</summary>
+    public static FarmHouse? HouseOfCellar(GameLocation cellar)
+    {
+        if (cellar is not Cellar)
+            return null;
+        FarmHouse? found = null;
+        Utility.ForEachLocation(location =>
+        {
+            if (location is FarmHouse house && house.GetCellarName() == cellar.Name)
+            {
+                found = house;
+                return false;
+            }
+            return true;
+        });
+        // Like the game's own cellar stairs: a cellar no cabin claims leads to the farmhouse.
+        return found ?? (cellar.Name == "Cellar" ? Game1.getLocationFromName("FarmHouse") as FarmHouse : null);
+    }
+
+    /// <summary>The cellar under a farmhouse or cabin, if it has one.</summary>
+    public static Cellar? CellarOf(GameLocation location) =>
+        location is FarmHouse house && house.GetCellarName() is { } name ? Game1.getLocationFromName(name) as Cellar : null;
+
     private LinkGroups Links()
     {
         if (links != null)
@@ -320,6 +347,18 @@ internal sealed class NetworkManager
                     }
                 }
             }
+        }
+
+        // Ports indoors: a Port in a cellar joins the house above it, when the house has a Port on its wire too.
+        foreach (var l in locations.Where(l => l.Location is Cellar))
+        {
+            var cellarPorts = PortNetworks(l).ToList();
+            if (cellarPorts.Count == 0 || HouseOfCellar(l.Location) is not { } house)
+                continue;
+            var h = For(house);
+            if (!byId.ContainsKey(h.Graph.Networks.FirstOrDefault()?.Id ?? ""))
+                AddLocation(h);
+            edges.AddRange(CellarLinks.Edges(PortNetworks(h), cellarPorts));
         }
 
         // Optional: before Network Ports, every building's network joins its owner's home (farmhouse or cabin).

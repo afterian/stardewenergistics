@@ -16,7 +16,7 @@ public static class PlayTestCoverage
     public static readonly IReadOnlyList<string> ScenarioIds = new[]
     {
         "coverage", "placement", "wire", "wire-placement", "network", "disks", "terminal", "terminal-view", "capacity", "targeting", "break-rack", "chest-link", "chest-modes",
-        "power", "power-day", "machine-link", "machine-chain", "autocraft", "autocraft-machines", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link", "shipping-bin", "stuck-furnace",
+        "power", "power-day", "machine-link", "machine-chain", "autocraft", "autocraft-machines", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link", "shipping-bin", "stuck-furnace", "cellar-port",
         "power-feed", "wireless", "keep-stock", "mp-progression", "mp-disks", "mp-craft", "mp-terminal", "kitchen", "save", "config", "quest", "playthrough", "showcase",
     };
 
@@ -89,10 +89,12 @@ public static class PlayTestCoverage
         F("power.basics", "batteries, fuel, unpowered networks", "power", "playthrough"),
         F("power.morning", "the morning power pass", "power-day", "playthrough"),
         F("autocraft.job", "autocraft jobs on the game clock", "autocraft", "playthrough"),
+        F("autocraft.newRecipe", "a recipe just learned can be autocrafted at once, without waiting for the clock", "autocraft", "autocraft-machines"),
         F("autocraft.machines", "autocraft runs steps in linked machines besides the Furnace (Processor Press, Keg, Cheese Press…), only where that machine is linked", "autocraft-machines"),
         F("autocraft.keepStock", "keep-in-stock overnight", "keep-stock", "playthrough"),
         F("press.refuse", "the press explains missing inputs", "press"),
         F("ports.buildings", "Ports beside the farmhouse and Sheds join one group", "playthrough"),
+        F("ports.cellar", "a Port in the cellar and one in the house join the cellar to the house network (no outside wall needed)", "cellar-port"),
         F("uplink.island", "Uplinks join Ginger Island to the base", "playthrough"),
         F("crafting.menu", "every recipe crafts at the game's crafting menu", "playthrough"),
         F("crafting.qiGems", "recipes with Qi Gems spend them from the player's Qi Gem balance", "playthrough"),
@@ -103,6 +105,7 @@ public static class PlayTestCoverage
         F("mp.terminalWhole", "multiplayer: online farmhands store, see and take every item type (flavoured jams and wines, enchanted tools, rings…) at a Terminal", "mp-terminal"),
         F("links.chain", "a chain of machines on one Machine Link fills without re-placing; outputs with their own state (jam, wine) go into storage; a machine placed later joins", "machine-chain"),
         F("kitchen.network", "cooking at the stove (or any cooking page) uses the cooking ingredients in that building's powered network, the rest goes back on close; online farmhands get them through the host", "kitchen"),
+        F("links.noDupes", "a machine that uses the last of an item uses it up: the network makes exactly what its ingredients allow", "machine-link", "autocraft-machines"),
         F("mp.terminalCraft", "multiplayer: online farmhands craft and autocraft at a Terminal through the host (checkout, copy of storage)", "mp-craft"),
         F("mp.portSharing", "multiplayer: players' Ports on one cable join their networks; the wrench makes a Port private", "playthrough"),
         F("links.shippingBinHome", "a Shipping Link on the farm's main Shipping Bin ships from the owner's home network with no wire (a farmhand with no network at home: the farmhouse's)", "shipping-bin"),

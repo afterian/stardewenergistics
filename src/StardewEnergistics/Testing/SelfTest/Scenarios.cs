@@ -74,6 +74,7 @@ internal static class Scenarios
         new("shipping-link", "Shipping Link ships from storage into the farm's bin in the evening", FeatureScenarios.ShippingLink, ThrowawayOnly: true),
         new("shipping-bin", "A Shipping Link on the farm's main Shipping Bin ships from the home network without wire, for the host and a farmhand", FeatureScenarios.ShippingBinHome, ThrowawayOnly: true),
         new("stuck-furnace", "A linked Furnace stuck looking busy (claimed by an ended autocraft job, emptied by a late farmhand collect, cut off from the clock) is put right and fed again", FeatureScenarios.StuckFurnace),
+        new("cellar-port", "A Network Port in the cellar and one in the farmhouse join the cellar to the house network; without the house's Port it is on its own", FeatureScenarios.CellarPort, ThrowawayOnly: true),
         new("power-feed", "Power Feed moves a Lightning Rod's battery into the Power Rack", FeatureScenarios.PowerFeed),
         new("wireless", "Wireless Terminal opens the network from anywhere in the building", FeatureScenarios.Wireless),
         new("keep-stock", "Advanced Crafting Rack keeps an item in stock overnight", FeatureScenarios.KeepInStock, ThrowawayOnly: true),
@@ -708,13 +709,38 @@ internal static class Scenarios
         c.CheckEqual("bar collected into storage", 1L, SelfTestContext.Stored(storage, CopperBarQ));
         c.Check("Furnace reloaded", furnace.heldObject.Value != null && !furnace.readyForHarvest.Value);
         c.CheckEqual("more ore used", 5L, SelfTestContext.Stored(storage, CopperOre));
+        yield return null;
+
+        c.Step("the last ore is used up, then nothing more is made (it used to come back and smelt forever)");
+        for (int pass = 0; pass < 5; pass++)
+        {
+            if (furnace.heldObject.Value != null && !furnace.readyForHarvest.Value)
+                furnace.minutesElapsed(600);
+            c.S.Links.OnTimeChanged();
+        }
+        storage = c.StorageAt(c.T(3, 0))!;
+        c.CheckEqual("no ore left", 0L, SelfTestContext.Stored(storage, CopperOre));
+        c.CheckEqual("15 ore made exactly 3 bars", 3L, SelfTestContext.Stored(storage, CopperBarQ));
+        c.CheckEqual("3 Coal used", 2L, SelfTestContext.Stored(storage, CoalQ));
+        c.Check("Furnace is empty with no ore", furnace.heldObject.Value == null, furnace.heldObject.Value?.Name ?? "empty");
+
+        c.Step("the last Coal (an extra) is used up too");
+        storage.Put(ItemRegistry.Create(CopperOre, 15));
+        for (int pass = 0; pass < 5; pass++)
+        {
+            c.S.Links.OnTimeChanged();
+            if (furnace.heldObject.Value != null && !furnace.readyForHarvest.Value)
+                furnace.minutesElapsed(600);
+        }
+        storage = c.StorageAt(c.T(3, 0))!;
+        c.CheckEqual("2 Coal smelted 10 ore", 5L, SelfTestContext.Stored(storage, CopperOre));
+        c.CheckEqual("no Coal left", 0L, SelfTestContext.Stored(storage, CoalQ));
+        c.CheckEqual("5 bars in all", 5L, SelfTestContext.Stored(storage, CopperBarQ));
     }
 
     private static IEnumerable<object?> Autocraft(SelfTestContext c)
     {
-        bool learned = !c.Player.craftingRecipes.ContainsKey(Ids.CopperWire);
-        if (learned)
-            c.Player.craftingRecipes.Add(Ids.CopperWire, 0);
+        bool learned = !c.Player.craftingRecipes.TryGetValue(Ids.CopperWire, out int timesCrafted);
         try
         {
             c.BuildBasicNetwork(batteries: 4);
@@ -727,8 +753,13 @@ internal static class Scenarios
 
             var n = c.NetworkAt(c.T(0, 0))!;
             var target = new ItemKey(O(Ids.CopperWire), 0);
+
+            // Look at the recipes without Copper Wire, then learn it: the plan below must see it with no time passing.
+            c.Player.craftingRecipes.Remove(Ids.CopperWire);
+            c.S.Crafting.Plan(c.Nets, n, target, 20);
+            c.Player.craftingRecipes.Add(Ids.CopperWire, timesCrafted);
             var plan = c.S.Crafting.Plan(c.Nets, n, target, 20);
-            c.Check("plan for 20 Copper Wire can run", plan.CanRun, string.Join(", ", plan.Missing.Select(m => $"{m.Count} {m.Item.QualifiedId}")));
+            c.Check("plan for 20 Copper Wire can run right after learning it", plan.CanRun, string.Join(", ", plan.Missing.Select(m => $"{m.Count} {m.Item.QualifiedId}")));
             string? error = c.S.Crafting.Start(c.Nets, n, target, 20);
             c.Require("job starts", error == null, error ?? "");
             yield return null;

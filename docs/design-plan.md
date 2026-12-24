@@ -68,6 +68,7 @@ A first network is a Computer Core in the player home, then a sub computer for e
 - Each building (farmhouse, sheds, barns, coops, greenhouse, cellar) has **its own Computer Core** and runs on its own.
 - The outdoor farm needs no Core of its own: outdoor wire runs straight into the farmhouse's Network Port.
 - **Network Port** (T2 since 2026-12-06; was T5) mounts on a building's outside wall beside the door. Run Heavy Cable across the farm from one port to the farmhouse's port, and that building's network joins the farmhouse network.
+- **Cellar** (2026-12-19): the cellar has no outside wall, so a Port on wire in the cellar and a Port on wire in the house above join the two. The cellar needs no Core of its own; without one it runs on the house's power.
 - Once joined, the farmhouse terminal sees every linked building's storage, and crafting can pull ingredients from anywhere. Every Terminal, indoors or outside, reaches all linked subnetworks.
 - **Island Uplink** (endgame) joins the Ginger Island farm, since you can't run wire across the sea.
 

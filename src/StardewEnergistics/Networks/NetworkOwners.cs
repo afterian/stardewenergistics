@@ -9,7 +9,7 @@ namespace StardewEnergistics.Networks;
 
 /// <summary>
 /// Who owns a network (see docs/multiplayer-plan.md §3): the farmhouse is the host's, a cabin is its farmhand's,
-/// another building is whoever had it built, else whoever placed the network's Computer Core, else the host.
+/// a cellar is its house's owner's, another building is whoever had it built, else whoever placed the network's Computer Core, else the host.
 /// Worked out on the fly; never saved.
 /// </summary>
 internal static class NetworkOwners
@@ -25,6 +25,9 @@ internal static class NetworkOwners
             long id = house.owner?.UniqueMultiplayerID ?? 0;
             return id != 0 ? id : Host;
         }
+        // A cellar is its house's owner's.
+        if (location is Cellar && NetworkManager.HouseOfCellar(location) is { } above)
+            return OwnerOf(above, null);
         if (location.ParentBuilding is { } building && building.owner.Value != 0)
             return building.owner.Value;
         if (core != null && core.owner.Value != 0)

@@ -79,6 +79,31 @@ internal static class KitchenScenario
             c.CheckEqual("2 Eggs back in storage", 2L, SelfTestContext.Stored(c.StorageAt(c.T(3, 0)), Egg));
             c.CheckEqual("no Eggs carried", 0, c.Carried(Egg));
 
+            // The bug fixed in 0.7.6 for Machine Links: a used-up stack leaves the inventory with its Stack unchanged,
+            // so putting items back by their old Stack duplicates them. Using the whole last stack must leave none.
+            c.Step("open again and cook with the last 2 Eggs: none may come back");
+            var again = new CraftingPage((int)pos.X, (int)pos.Y, w, h, true, true, new List<IInventory>());
+            Game1.activeClickableMenu = again;
+            yield return Wait.Until(() => c.S.Kitchen.IsAttached(again), "network storage joins the cooking page again", 120);
+            var button2 = again.pagesOfCraftingRecipes.SelectMany(d => d).FirstOrDefault(kv => kv.Value.name == Recipe).Key;
+            c.Require("Fried Egg is shown again", button2 != null);
+            again.currentCraftingPage = Enumerable.Range(0, again.pagesOfCraftingRecipes.Count).First(i => again.pagesOfCraftingRecipes[i].ContainsKey(button2!));
+            for (int i = 0; i < 2; i++)
+                c.KeepHandFree(() =>
+                {
+                    again.receiveLeftClick(button2!.bounds.Center.X, button2.bounds.Center.Y);
+                    var held = again.heldItem;
+                    again.heldItem = null;
+                    if (held != null)
+                        c.Player.addItemToInventoryBool(held);
+                });
+            c.CheckEqual("3 Fried Eggs cooked in all", carriedBefore + 3, c.Carried(FriedEgg));
+            c.CloseMenu();
+            yield return Wait.Until(() => !c.S.Kitchen.IsAttached(again), "the cooking page lets go of storage again", 120);
+            c.CheckEqual("no Eggs back in storage (nothing duplicated)", 0L, SelfTestContext.Stored(c.StorageAt(c.T(3, 0)), Egg));
+            c.CheckEqual("still no Eggs carried", 0, c.Carried(Egg));
+            c.StorageAt(c.T(3, 0))!.Put(ItemRegistry.Create(Egg, 2));
+
             c.Step("an online farmhand cooking in their cabin: the host's kitchen checkout");
             var home = c.S.Kitchen.NetworkFor(c.Loc)!.Value;
             var inv = c.S.CraftNet.FillCheckout(c.StorageAt(c.T(3, 0))!, c.Player, CraftNet.OriginOf(home.Loc, home.Net), cooking: true);

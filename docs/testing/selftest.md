@@ -84,9 +84,9 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | chest-modes | Wrench opens Chest Link settings; mode button, backpack item and amount buttons work and save on close; Pull empties a chest (all, or listed items only) into storage; Push tops listed items up to their amount and refills after use; Pull/Push chests aren't storage; a Storage list takes its items before the disks and nothing else |
 | power | No batteries = unpowered; a battery powers it; fuel lifts a morning outage; unconnected Power Rack warns |
 | power-day | Morning power pass takes one day's use (launched only) |
-| machine-link | Unconfigured Link does nothing; configured one loads a Furnace from storage, collects the bar, reloads |
+| machine-link | Unconfigured Link does nothing; configured one loads a Furnace from storage, collects the bar, reloads; 15 ore make exactly 3 bars and then the Furnace stays empty; the last Coal is used up too |
 | machine-chain | A chain of Preserves Jars on one Link all fill; a jar already holding finished jam is emptied into storage (jam kept whole, flavour and all) and refilled; a jar placed beside the chain later fills without being re-placed; every jar's jam is stored |
-| autocraft | Crafting Rack makes 20 Copper Wire from storage; too big a job is refused |
+| autocraft | Copper Wire can be planned right after its recipe is learned (no time passing); Crafting Rack makes 20 Copper Wire from storage; too big a job is refused |
 | tools | A Pickaxe stores on a disk and comes back as a working tool |
 | whole-items | An enchanted Pickaxe and sword, a ring, a hat, boots, flavoured wine, a coloured flower and a mod-tagged item store whole and come back identical; space is counted and freed; a disk can't go in a disk |
 | config | Test mode is off in a new config; an old config.json is updated once (test mode off, Coal moved to 20, the old default 5 becomes 20, a custom value is kept); switching test mode back on after that sticks |
@@ -95,6 +95,7 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | disk-upgrade | Crafting an Iron Disk from a Copper Disk keeps its ID and contents (launched only) |
 | shipping-link | A Shipping Link ships from storage into the farm's Shipping Bin in the evening (launched only) |
 | shipping-bin | A Shipping Link put on the farm's main Shipping Bin remembers who put it on and, with no wire to a powered network (wire beside it that leads nowhere doesn't matter), ships from that player's home network; a farmhand with no network at home ships from the farmhouse's; with no home network nothing ships (launched only) |
+| cellar-port | A Network Port on wire in the cellar and one on wire in the farmhouse join the cellar to the house: a Terminal in the cellar with no Core sees the house's storage and runs on its power; clicking a Port says what it joined or what is missing; without the house's Port the cellar is on its own. What is in the house and cellar is set aside meanwhile (launched only) |
 | stuck-furnace | A linked Furnace holding a finished bar that was never marked ready, or marked ready with nothing in it, or emptied while still counting down (a farmhand's late collect), is left alone once and put right on the next pass, then collected and fed again; a Furnace claimed by an autocraft job that no longer exists is released and its Link takes it back; one that lost its location or was left hidden by a cutscene is put back on the clock |
 | autocraft-machines | With no linked Processor Press or Keg, plans that need them say what's missing; with them linked, 2 Network Wrenches are made from bars and Quartz (the press makes their Copper Processors, claimed while working) and Beer brews from Wheat |
 | power-feed | A Power Feed moves a struck Lightning Rod's Battery Pack into the Power Rack; refused elsewhere; wrench removes it |
