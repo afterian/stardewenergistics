@@ -67,16 +67,25 @@ internal sealed class CraftingService
 
     private readonly RecipeBook?[] books = new RecipeBook?[2];
     private readonly int[] bookTicks = { -1, -1 };
+    private readonly HashSet<string>[] bookNames = { new(), new() };
+    private readonly HashSet<string>[] bookDishes = { new(), new() };
 
-    /// <summary>Known recipes (with cooking for an Advanced Crafting Rack), rebuilt at most once per in-game time change.</summary>
+    /// <summary>
+    /// Known recipes (with cooking for an Advanced Crafting Rack), rebuilt when the in-game time changes or any
+    /// player learns a recipe, so a new recipe can be autocrafted at once.
+    /// </summary>
     public RecipeBook Book(bool cooking)
     {
         int i = cooking ? 1 : 0;
         int tick = Game1.timeOfDay + (int)Game1.stats.DaysPlayed * 10000;
-        if (books[i] == null || bookTicks[i] != tick)
+        var names = RecipeSource.KnownNames(cooking: false);
+        var dishes = cooking ? RecipeSource.KnownNames(cooking: true) : new HashSet<string>();
+        if (books[i] == null || bookTicks[i] != tick || !bookNames[i].SetEquals(names) || !bookDishes[i].SetEquals(dishes))
         {
-            books[i] = RecipeSource.Build(monitor, cooking);
+            books[i] = RecipeSource.Build(monitor, names, cooking ? dishes : null);
             bookTicks[i] = tick;
+            bookNames[i] = names;
+            bookDishes[i] = dishes;
         }
         return books[i]!;
     }

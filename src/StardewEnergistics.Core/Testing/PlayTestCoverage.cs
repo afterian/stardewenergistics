@@ -89,6 +89,7 @@ public static class PlayTestCoverage
         F("power.basics", "batteries, fuel, unpowered networks", "power", "playthrough"),
         F("power.morning", "the morning power pass", "power-day", "playthrough"),
         F("autocraft.job", "autocraft jobs on the game clock", "autocraft", "playthrough"),
+        F("autocraft.newRecipe", "a recipe just learned can be autocrafted at once, without waiting for the clock", "autocraft", "autocraft-machines"),
         F("autocraft.machines", "autocraft runs steps in linked machines besides the Furnace (Processor Press, Keg, Cheese Press…), only where that machine is linked", "autocraft-machines"),
         F("autocraft.keepStock", "keep-in-stock overnight", "keep-stock", "playthrough"),
         F("press.refuse", "the press explains missing inputs", "press"),

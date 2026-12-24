@@ -739,9 +739,7 @@ internal static class Scenarios
 
     private static IEnumerable<object?> Autocraft(SelfTestContext c)
     {
-        bool learned = !c.Player.craftingRecipes.ContainsKey(Ids.CopperWire);
-        if (learned)
-            c.Player.craftingRecipes.Add(Ids.CopperWire, 0);
+        bool learned = !c.Player.craftingRecipes.TryGetValue(Ids.CopperWire, out int timesCrafted);
         try
         {
             c.BuildBasicNetwork(batteries: 4);
@@ -754,8 +752,13 @@ internal static class Scenarios
 
             var n = c.NetworkAt(c.T(0, 0))!;
             var target = new ItemKey(O(Ids.CopperWire), 0);
+
+            // Look at the recipes without Copper Wire, then learn it: the plan below must see it with no time passing.
+            c.Player.craftingRecipes.Remove(Ids.CopperWire);
+            c.S.Crafting.Plan(c.Nets, n, target, 20);
+            c.Player.craftingRecipes.Add(Ids.CopperWire, timesCrafted);
             var plan = c.S.Crafting.Plan(c.Nets, n, target, 20);
-            c.Check("plan for 20 Copper Wire can run", plan.CanRun, string.Join(", ", plan.Missing.Select(m => $"{m.Count} {m.Item.QualifiedId}")));
+            c.Check("plan for 20 Copper Wire can run right after learning it", plan.CanRun, string.Join(", ", plan.Missing.Select(m => $"{m.Count} {m.Item.QualifiedId}")));
             string? error = c.S.Crafting.Start(c.Nets, n, target, 20);
             c.Require("job starts", error == null, error ?? "");
             yield return null;
