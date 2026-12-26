@@ -16,7 +16,7 @@ public static class PlayTestCoverage
     public static readonly IReadOnlyList<string> ScenarioIds = new[]
     {
         "coverage", "placement", "wire", "wire-placement", "network", "disks", "terminal", "terminal-view", "capacity", "targeting", "break-rack", "chest-link", "chest-modes",
-        "power", "power-day", "machine-link", "machine-chain", "autocraft", "autocraft-machines", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link", "shipping-bin", "stuck-furnace", "cellar-port",
+        "power", "power-day", "machine-link", "machine-chain", "autocraft", "autocraft-machines", "tools", "whole-items", "press", "heavy-cable", "disk-upgrade", "shipping-link", "shipping-bin", "stuck-furnace", "cellar-port", "cellar-casks",
         "power-feed", "wireless", "keep-stock", "mp-progression", "mp-disks", "mp-craft", "mp-terminal", "kitchen", "save", "config", "quest", "playthrough", "showcase",
     };
 
@@ -95,7 +95,7 @@ public static class PlayTestCoverage
         F("press.refuse", "the press explains missing inputs", "press"),
         F("ports.buildings", "Ports beside the farmhouse and Sheds join one group", "playthrough"),
         F("ports.cellar", "a Port in the cellar and one in the house join the cellar to the house network (no outside wall needed)", "cellar-port"),
-        F("links.wholeInputs", "a Machine Link feeds flavoured (whole) items such as Blackberry Wine into a Cask; keep-back counts every flavour", "cellar-port"),
+        F("links.wholeInputs", "a Machine Link feeds flavoured (whole) items such as Blackberry Wine into a Cask; keep-back counts every flavour", "cellar-port", "cellar-casks"),
         F("uplink.island", "Uplinks join Ginger Island to the base", "playthrough"),
         F("crafting.menu", "every recipe crafts at the game's crafting menu", "playthrough"),
         F("crafting.qiGems", "recipes with Qi Gems spend them from the player's Qi Gem balance", "playthrough"),

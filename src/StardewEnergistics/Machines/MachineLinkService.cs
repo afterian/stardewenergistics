@@ -171,7 +171,7 @@ internal sealed class MachineLinkService
     /// Feeds a machine a whole item from storage when no plain stack fits: flavoured Wine into a Cask, Jelly, Juice…
     /// "Wine" on the list means every flavour; keep-back counts them all, lower qualities go first.
     /// </summary>
-    private static bool LoadWhole(SObject machine, LinkSettings settings, NetworkStorage storage)
+    private bool LoadWhole(SObject machine, LinkSettings settings, NetworkStorage storage)
     {
         var whole = storage.Rows().Where(r => r.Key == null).ToList();
         if (whole.Count == 0)
@@ -190,7 +190,11 @@ internal sealed class MachineLinkService
                 if (usable <= 0)
                     break;
                 if (!MachineDriver.AcceptsWhole(machine, row.Display, storage))
+                {
+                    monitor.Log($"Machine Link: {machine.DisplayName} at {machine.Location?.NameOrUniqueName} ({machine.TileLocation.X}, {machine.TileLocation.Y}) won't take {row.Display.Name} "
+                        + $"(holds {machine.heldObject.Value?.Name ?? "nothing"}, {machine.MinutesUntilReady} min left, ready {machine.readyForHarvest.Value}).", LogLevel.Debug);
                     continue;
+                }
                 int n = (int)System.Math.Min(System.Math.Min(row.Count, usable), 999);
                 Item? item = row.DiskId != null ? storage.TakeWhole(row.DiskId, row.Display, n)
                     : row.Chest != null ? storage.TakeFromChest(row.Chest, row.Display, n)

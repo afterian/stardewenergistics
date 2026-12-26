@@ -10,6 +10,7 @@ using StardewEnergistics.Storage;
 using StardewValley;
 using StardewValley.Tools;
 using SObject = StardewValley.Object;
+using Vector2 = Microsoft.Xna.Framework.Vector2;
 
 namespace StardewEnergistics.Testing.SelfTest;
 
@@ -596,6 +597,129 @@ internal static class FeatureScenarios
             foreach (var restore in putBack)
                 restore();
             c.S.Networks.Clear();
+        }
+        foreach (object? s in c.GoHome()) yield return s;
+    }
+
+    /// <summary>
+    /// Like a player's real cellar: for the farmhouse and every cabin with a cellar, a powered network upstairs with a Port,
+    /// and in the cellar a Port wired to one of the Casks the game put there (not a new one), with a Machine Link set to
+    /// Wine. The Cask must take Blackberry Wine from upstairs. Logs the Cask's state for diagnosis.
+    /// </summary>
+    public static IEnumerable<object?> CellarCasks(SelfTestContext c)
+    {
+        var houses = new List<StardewValley.Locations.FarmHouse>();
+        Utility.ForEachLocation(l =>
+        {
+            if (l is StardewValley.Locations.FarmHouse h && Networks.NetworkManager.CellarOf(h) != null)
+                houses.Add(h);
+            return true;
+        });
+        c.Log("houses with a cellar: " + string.Join(", ", houses.Select(h => $"{h.NameOrUniqueName} ({h.GetType().Name}, owner {h.OwnerId}, cellar {h.GetCellarName()})")), StardewModdingAPI.LogLevel.Info);
+        c.Require("a house with a cellar", houses.Count > 0);
+
+        foreach (var house in houses)
+        {
+            var cellar = Networks.NetworkManager.CellarOf(house)!;
+            string where = $"{house.NameOrUniqueName} / {cellar.NameOrUniqueName}";
+            c.CheckEqual($"{where}: the cellar's house", house.NameOrUniqueName, Networks.NetworkManager.HouseOfCellar(cellar)?.NameOrUniqueName);
+            var placed = new List<(GameLocation Loc, Vector2 Tile)>();
+            var wired = new List<(GameLocation Loc, Vector2 Tile)>();
+            var putBack = new List<System.Action>();
+            StardewValley.Objects.Cask? cask = null;
+            try
+            {
+                var casks = cellar.objects.Pairs.Where(p => p.Value is StardewValley.Objects.Cask).Select(p => (Tile: p.Key, Cask: (StardewValley.Objects.Cask)p.Value)).ToList();
+                putBack.Add(c.SetAside(house));
+                putBack.Add(c.SetAside(cellar));
+                foreach (var (tile, k) in casks)
+                    cellar.objects[tile] = k;
+                c.Log($"{where}: {casks.Count} Casks, {casks.Count(k => k.Cask.heldObject.Value == null)} empty", StardewModdingAPI.LogLevel.Info);
+                yield return Wait.Ticks(2);
+
+                // Upstairs: a powered network with a disk and a Port.
+                var up = c.FindFreeRow(house, 5);
+                c.Require($"{where}: free floor upstairs", up != null);
+                foreach (object? s in c.Visit(house, up!.Value, up.Value + new Vector2(1, 1))) yield return s;
+                c.LayWire(c.Row(0, 0, 4));
+                wired.AddRange(c.Row(0, 0, 4).Select(t => ((GameLocation)house, t)));
+                foreach (var (id, x) in new[] { (Ids.ComputerCore, 0), (Ids.StorageRack, 1), (Ids.PowerRack, 2), (Ids.NetworkPort, 4) })
+                {
+                    c.Require($"{where}: {id} placed upstairs", c.Place(BC(id), c.T(x, 0)) != null);
+                    placed.Add((house, c.T(x, 0)));
+                }
+                for (int i = 0; i < 2; i++)
+                {
+                    c.StandBeside(c.T(2, 0));
+                    c.Hold(Battery);
+                    c.Action(c.T(2, 0));
+                }
+                c.InsertDisk(c.T(1, 0), c.NewDisk());
+                c.S.Networks.Clear();
+                var houseNet = c.NetworkAt(c.T(0, 0));
+                c.Require($"{where}: the house network is powered", houseNet != null && c.S.Power.IsPowered(c.Nets, houseNet));
+                var wine = ItemRegistry.GetObjectTypeDefinition().CreateFlavoredWine(ItemRegistry.Create<SObject>("(O)410"));
+                wine.Stack = 3;
+                c.Check($"{where}: 3 Blackberry Wine stored upstairs", c.StorageAt(c.T(0, 0))!.Put(wine) == null);
+
+                // Downstairs: an empty game-placed Cask with two free tiles to its left (or below it) for wire and a Port.
+                Vector2 caskTile = default, portTile = default;
+                var wireTiles = new List<Vector2>();
+                foreach (var (tile, k) in casks.Where(k => k.Cask.heldObject.Value == null).OrderBy(k => k.Tile.Y).ThenBy(k => k.Tile.X))
+                {
+                    var l1 = tile + new Vector2(-1, 0);
+                    var l2 = tile + new Vector2(-2, 0);
+                    var d1 = tile + new Vector2(0, 1);
+                    var d2 = tile + new Vector2(-1, 1);
+                    if (c.IsFree(cellar, l1) && c.IsFree(cellar, l2)) { caskTile = tile; portTile = l2; wireTiles = new() { l2, l1 }; cask = k; break; }
+                    if (c.IsFree(cellar, d1) && c.IsFree(cellar, d2)) { caskTile = tile; portTile = d2; wireTiles = new() { d2, d1 }; cask = k; break; }
+                }
+                c.Require($"{where}: an empty Cask with room beside it", cask != null);
+                foreach (object? s in c.Visit(cellar, portTile, portTile + new Vector2(0, 1))) yield return s;
+                c.LayWire(wireTiles);
+                wired.AddRange(wireTiles.Select(t => ((GameLocation)cellar, t)));
+                c.Require($"{where}: Port placed in the cellar", c.Place(BC(Ids.NetworkPort), portTile) != null);
+                placed.Add((cellar, portTile));
+                c.StandBeside(caskTile);
+                c.Hold(O(Ids.MachineLink));
+                c.Check($"{where}: Machine Link on the game's Cask at {caskTile}", c.Action(caskTile) && cask!.modData.ContainsKey(Ids.Data.MachineLink), c.Messages());
+                MachineLinkService.SetSettings(cask!.modData, new LinkSettings(
+                    new[] { new InputRule(new ItemKey("(O)348")) }, System.Array.Empty<KeepBackRule>(), OutputMode.ToStorage, Schedule.AlwaysOn, true));
+                c.S.Networks.Clear();
+
+                var nets = c.S.Networks.For(cellar);
+                var caskNet = nets.NetworkAt(caskTile);
+                var group = caskNet == null ? null : c.S.Networks.GroupOf(caskNet);
+                var storage = c.StorageAt(caskTile);
+                var row = storage?.Rows().FirstOrDefault(r => r.Key == null && r.Display.QualifiedItemId == "(O)348");
+                bool accepts = row != null && storage != null && MachineDriver.AcceptsWhole(cask, row.Display, storage);
+                c.Log($"{where}: Cask {caskTile}: held {cask.heldObject.Value?.Name ?? "nothing"}, minutes {cask.MinutesUntilReady}, ready {cask.readyForHarvest.Value}, quality {cask.Quality}, "
+                    + $"location {cask.Location?.NameOrUniqueName ?? "none"}, valid cask place {cask.IsValidCaskLocation()}, invisible {cask.isTemporarilyInvisible}; "
+                    + $"network {caskNet?.Id ?? "none"}, group [{string.Join(", ", group?.Members ?? new List<string>())}], "
+                    + $"powered {(caskNet != null && c.S.Power.IsPowered(nets, caskNet))}, wine rows {storage?.Rows().Count(r => r.Display.QualifiedItemId == "(O)348") ?? -1}, accepts {accepts}",
+                    StardewModdingAPI.LogLevel.Info);
+                c.Check($"{where}: the Cask's Link is on a powered network joined to the house", caskNet != null && group?.Members.Contains(houseNet!.Id) == true && c.S.Power.IsPowered(nets, caskNet));
+
+                c.S.Links.OnTimeChanged();
+                yield return null;
+                c.Check($"{where}: the game's Cask took Blackberry Wine", cask.heldObject.Value?.QualifiedItemId == "(O)348",
+                    $"held {cask.heldObject.Value?.Name ?? "nothing"}, minutes {cask.MinutesUntilReady}, link state {cask.modData.GetValueOrDefault(Ids.Data.LinkState)}");
+            }
+            finally
+            {
+                if (cask != null)
+                {
+                    foreach (string key in new[] { Ids.Data.MachineLink, Ids.Data.LinkSettings, Ids.Data.LinkState })
+                        cask.modData.Remove(key);
+                }
+                foreach (var (loc, tile) in placed)
+                    loc.objects.Remove(tile);
+                foreach (var (loc, tile) in wired)
+                    c.S.Wires.For(loc).Remove(SelfTestContext.P(tile));
+                foreach (var restore in putBack)
+                    restore();
+                c.S.Networks.Clear();
+            }
         }
         foreach (object? s in c.GoHome()) yield return s;
     }
