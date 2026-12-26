@@ -49,7 +49,7 @@ namespace StardewEnergistics
             networks.Register(helper, ModManifest.UniqueID);
             networks.ReachAllBeforePorts = config.TerminalReachAllBeforePorts;
             power = new PowerService(helper, Monitor, networks) { Table = config.ToPowerTable() };
-            progression = new ProgressionService(Monitor, networks, power) { GatesEnabled = config.TierGates };
+            progression = new ProgressionService(helper.Translation, Monitor, networks, power) { GatesEnabled = config.TierGates };
             var terminalNet = new TerminalNet(helper, Monitor, networks, disks, power, ModManifest.UniqueID);
             terminalNet.Register();
             var crafting = new CraftingService(helper, Monitor, networks, disks, power);

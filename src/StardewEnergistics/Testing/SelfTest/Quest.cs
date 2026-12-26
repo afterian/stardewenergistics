@@ -195,10 +195,28 @@ internal static class Quest
         Morning(c);
         letter = ReadMail(c, ContentInjector.MailId(TierId.T2SimpleStorage));
         CheckRecipes(c, TierId.T2SimpleStorage);
+        LetterReadBeforeUpdate(c);
         yield return c.Show("5 processors, Mines floor 20, 2 hearts: storage blueprints (Core, racks, Terminal, disks)", 110, 40);
         c.CloseMenu();
         Refresh(c);
         c.Check("journal goals 'tenChips' and 'letter2' ticked", Done(c).Contains("tenChips") && Done(c).Contains("letter2"), string.Join(",", Done(c)));
+    }
+
+    /// <summary>
+    /// A player who read the second letter before the Network Port was in it (0.7.3) learns the Port the next morning;
+    /// what's in letters they haven't read stays unknown.
+    /// </summary>
+    private static void LetterReadBeforeUpdate(SelfTestContext c)
+    {
+        var p = c.Player;
+        c.Step("forget the Network Port, as if the second letter was read before it taught it");
+        p.craftingRecipes.Remove(Ids.NetworkPort);
+        p.craftingRecipes[Ids.CopperWire] = 3;
+        c.S.Progression.OnDayStarted();
+        c.Check("Network Port learned the next morning", p.craftingRecipes.ContainsKey(Ids.NetworkPort));
+        c.CheckEqual("recipes already known keep their crafted count", 3, p.craftingRecipes[Ids.CopperWire]);
+        c.Check("recipes in unread letters stay unknown", !p.craftingRecipes.ContainsKey(Ids.MachineLink));
+        p.craftingRecipes[Ids.CopperWire] = 0;
     }
 
     /// <summary>After a base is built: the journal ticks network goals, and Maru's next letters follow.</summary>
