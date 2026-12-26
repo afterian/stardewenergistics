@@ -93,6 +93,10 @@ The Deck playtest found these, fixed in PRs #19–#32. Manual steps: `docs/testi
 - Test mode is off by default; old configs on the Decks switch off once (turn it back on in the mod settings). Self-test launches turn it on. **Not yet self-tested in game:** `deploy\selftest.bat -Only config`.
 - Faster early game: no iron or Battery Packs before T3, Copper Processors take 2 hours from Copper Bar + Quartz, T2 needs 5 of them (see `docs/decisions.md`). **Not yet self-tested in game:** `deploy\selftest.bat -Only press,quest,playthrough`.
 
+## Cellar Casks: diagnosis (0.7.12, 2026-12-26)
+
+Playtest (farmhand, cabin cellar, empty Cask, Wine in the Terminal): the Cask still didn't fill on 0.7.11. Not reproduced on the PC: scenario `cellar-casks` uses the game's own Casks in the farmhouse's and both cabins' cellars and passes (55/55, single-player, each house with its own Core). Added: the SMAPI log says why a machine refuses a flavoured item ("won't take", Debug), and an empty Cask left counting down is put right like other stuck machines. Still untested: real multiplayer, a cabin sharing the farmhouse's network, the settings screen's keep-back.
+
 ## Cellar Machine Links: Wine in Casks, Port power (0.7.11, 2026-12-26)
 
 Playtest (farmhand): the cellar's Port said it joined, but a Machine Link down there did nothing. Two gaps: a Port only said "joined" even with no power (Links pause; the out-of-power message shows only on the host), and Machine Links never fed whole items (flavoured Wine, Jelly, Juice), so a Cask set to Wine never filled. Now a Port also says when its network has no power (`port.noPower`), and a Link feeds every flavour of a listed item after plain stock (`MachineLinkService.LoadWhole`, `MachineDriver.AcceptsWhole/LoadWhole`, `InputSelector.UsableWhole`, tests in `WholeInputTests`). Scenario `cellar-port` now puts a Machine Link on a cellar Cask. **Not yet self-tested in game:** `deploy\selftest.bat -Only cellar-port,machine-link,machine-chain,playthrough`.

@@ -83,11 +83,13 @@ internal static class MachineDriver
     /// until broken. In multiplayer this happens when a farmhand collects a machine that the host's Link has just
     /// collected and refilled: the farmhand's "now empty" arrives after the refill.</item>
     /// </list>
-    /// Casks (which age by days) and incubators never count.
+    /// Incubators never count, and a Cask only when it is empty (it ages by days, counting down from 999999 while full).
     /// </summary>
     public static bool IsStuck(SObject machine)
     {
-        if (machine is StardewValley.Objects.Cask || DataOf(machine)?.IsIncubator == true)
+        if (machine is StardewValley.Objects.Cask)
+            return machine.heldObject.Value == null && (machine.MinutesUntilReady > 0 || machine.readyForHarvest.Value);
+        if (DataOf(machine)?.IsIncubator == true)
             return false;
         if (machine.readyForHarvest.Value && machine.heldObject.Value == null)
             return true;
