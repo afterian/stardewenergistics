@@ -107,7 +107,7 @@ failed checks; the last line is `SE-SELFTEST RESULT: PASS|FAIL (...)`.
 | mp-craft | Online farmhand Terminal crafting, host side: the checkout takes only the player's recipe ingredients out of storage, a Chest crafts from it, closing puts the rest back; the autocraft copy shows the stock |
 | mp-terminal | Online farmhand Terminal with whole items, host side: flavoured jelly shows as a row with its disk; jelly put in the farmhand's to-host box is stored with its flavour; taking a row gives one back with its flavour; a stale row takes nothing; with no network the item goes back to the farmhand's to-player box with the reason |
 | save | Mod save data and the game's own location XML keep wire, disks and block data |
-| quest | Short quest check: journal letter, T1/T2 letters and their recipes, first goals (launched only) |
+| quest | Short quest check: journal letter, T1/T2 letters and their recipes, a recipe added to a letter already read is learned next morning, first goals (launched only) |
 | playthrough | Everything, start to finish (above; launched only) |
 | showcase | The playthrough slowly, with screenshots (only when named) |
 

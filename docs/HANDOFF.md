@@ -93,6 +93,10 @@ The Deck playtest found these, fixed in PRs #19–#32. Manual steps: `docs/testi
 - Test mode is off by default; old configs on the Decks switch off once (turn it back on in the mod settings). Self-test launches turn it on. **Not yet self-tested in game:** `deploy\selftest.bat -Only config`.
 - Faster early game: no iron or Battery Packs before T3, Copper Processors take 2 hours from Copper Bar + Quartz, T2 needs 5 of them (see `docs/decisions.md`). **Not yet self-tested in game:** `deploy\selftest.bat -Only press,quest,playthrough`.
 
+## Recipes from letters already read (0.7.10, 2026-12-26)
+
+Playtest: the Network Port recipe never unlocked though the journal says it came with Maru's second letter. Cause: 0.7.3 moved it from the fifth letter to the second, and a letter only teaches when it is opened, so anyone who had read the second letter earlier never got it. Each morning and on load, every player (host or farmhand) now learns any recipe missing from the letters they have read (`ProgressionService.TeachOwedRecipes`, `Core/Progression/LetterRecipes`, `LetterRecipesTests`). Moving a recipe between tiers needs no other migration. Checked in scenario `quest`. **Not yet self-tested in game:** `deploy\selftest.bat -Only quest,playthrough`.
+
 ## Cellar Port (0.7.7, 2026-12-24)
 
 The cellar had no way to join the house (Ports only worked outside beside a building). Now a Network Port on wire in the cellar and one on wire in the house above join the two (`Core/Graph/CellarLinks`, `NetworkManager.HouseOfCellar/CellarOf`, tests in `CellarLinksTests`). The cellar needs no Core; without one it runs on the house's power. Clicking an indoor Port says what it joined or where the other Port goes. Scenario `cellar-port`. Self-tested in game on the PC (2026-12-24); not yet on the Decks or in a farmhand's cabin cellar.
