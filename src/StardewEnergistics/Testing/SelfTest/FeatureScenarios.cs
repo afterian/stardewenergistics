@@ -675,6 +675,16 @@ internal static class FeatureScenarios
                     if (c.IsFree(cellar, d1) && c.IsFree(cellar, d2)) { caskTile = tile; portTile = d2; wireTiles = new() { d2, d1 }; cask = k; break; }
                 }
                 c.Require($"{where}: an empty Cask with room beside it", cask != null);
+
+                // Like a lived-in cellar: some Casks in the group are already aging something.
+                int aging = 0;
+                foreach (var (tile, k) in casks.Where(k => k.Cask != cask && k.Tile.Y == caskTile.Y && k.Cask.heldObject.Value == null).Take(4))
+                {
+                    var old = ItemRegistry.GetObjectTypeDefinition().CreateFlavoredWine(ItemRegistry.Create<SObject>("(O)613"));
+                    if (k.performObjectDropInAction(old, false, Game1.player))
+                        aging++;
+                }
+                c.Log($"{where}: {aging} other Casks in the row now aging Apple Wine", StardewModdingAPI.LogLevel.Info);
                 foreach (object? s in c.Visit(cellar, portTile, portTile + new Vector2(0, 1))) yield return s;
                 c.LayWire(wireTiles);
                 wired.AddRange(wireTiles.Select(t => ((GameLocation)cellar, t)));
@@ -702,14 +712,17 @@ internal static class FeatureScenarios
 
                 c.S.Links.OnTimeChanged();
                 yield return null;
-                c.Check($"{where}: the game's Cask took Blackberry Wine", cask.heldObject.Value?.QualifiedItemId == "(O)348",
-                    $"held {cask.heldObject.Value?.Name ?? "nothing"}, minutes {cask.MinutesUntilReady}, link state {cask.modData.GetValueOrDefault(Ids.Data.LinkState)}");
+                c.Check($"{where}: the game's Cask took Blackberry Wine", cask.heldObject.Value?.Name?.Contains("Blackberry") == true,
+                    $"held {cask.heldObject.Value?.Name ?? "nothing"}, minutes {cask.MinutesUntilReady}, link state {cask.modData.GetValueOrDefault(Ids.Data.LinkState)}, note {cask.modData.GetValueOrDefault(Ids.Data.LinkNote)}");
+                c.Check($"{where}: the Link screen's last-run note says how many are working", cask.modData.GetValueOrDefault(Ids.Data.LinkNote)?.Contains("working") == true,
+                    cask.modData.GetValueOrDefault(Ids.Data.LinkNote) ?? "no note");
+                c.Log($"{where}: note: {cask.modData.GetValueOrDefault(Ids.Data.LinkNote)}", StardewModdingAPI.LogLevel.Info);
             }
             finally
             {
                 if (cask != null)
                 {
-                    foreach (string key in new[] { Ids.Data.MachineLink, Ids.Data.LinkSettings, Ids.Data.LinkState })
+                    foreach (string key in new[] { Ids.Data.MachineLink, Ids.Data.LinkSettings, Ids.Data.LinkState, Ids.Data.LinkNote })
                         cask.modData.Remove(key);
                 }
                 foreach (var (loc, tile) in placed)

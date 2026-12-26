@@ -84,6 +84,8 @@ namespace StardewEnergistics
             public const string LinkSettings = ModDataPrefix + "LinkSettings";
             /// <summary>On a linked machine: 0 not set up, 1 idle, 2 working, 3 missing input.</summary>
             public const string LinkState = ModDataPrefix + "LinkState";
+            /// <summary>What a Machine Link's last run found, written by the host for every player's Link screen.</summary>
+            public const string LinkNote = ModDataPrefix + "LinkNote";
             /// <summary>On a Lightning Rod or Solar Panel: "1" when a Power Feed is attached.</summary>
             public const string PowerFeed = ModDataPrefix + "PowerFeed";
             /// <summary>On an Advanced Crafting Rack: keep-in-stock rules, "count qualifiedId" separated by ';'.</summary>

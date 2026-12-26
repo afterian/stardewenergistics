@@ -30,6 +30,7 @@ internal sealed class MachineLinkService
     private readonly NetworkManager networks;
     private readonly DiskStore disks;
     private readonly PowerService power;
+    private ITranslationHelper? i18n;
 
     /// <summary>Extra runs shortly after a change (about 3/4 s after it, at most one every 2 s).</summary>
     private readonly RunSoon soon = new(delayTicks: 45, minGapTicks: 120);
@@ -47,6 +48,7 @@ internal sealed class MachineLinkService
 
     public void Register(IModHelper helper)
     {
+        i18n = helper.Translation;
         // A machine placed beside a linked one joins its group: run soon instead of at the next 10-minute tick.
         helper.Events.World.ObjectListChanged += (_, e) =>
         {
@@ -118,7 +120,12 @@ internal sealed class MachineLinkService
                         link.modData[Ids.Data.LinkState] = NotSetUp.ToString();
                         continue;
                     }
-                    if (!powered || (!overnight && !settings.Schedule.IsActive(Game1.timeOfDay)))
+                    if (!powered)
+                    {
+                        Note(link, T("link.note.noPower"));
+                        continue;
+                    }
+                    if (!overnight && !settings.Schedule.IsActive(Game1.timeOfDay))
                         continue;
 
                     storage ??= NetworkStorage.For(loc, n, disks);
@@ -171,8 +178,9 @@ internal sealed class MachineLinkService
     /// Feeds a machine a whole item from storage when no plain stack fits: flavoured Wine into a Cask, Jelly, Juice…
     /// "Wine" on the list means every flavour; keep-back counts them all, lower qualities go first.
     /// </summary>
-    private bool LoadWhole(SObject machine, LinkSettings settings, NetworkStorage storage)
+    private bool LoadWhole(SObject machine, LinkSettings settings, NetworkStorage storage, out string? refused)
     {
+        refused = null;
         var whole = storage.Rows().Where(r => r.Key == null).ToList();
         if (whole.Count == 0)
             return false;
@@ -191,6 +199,7 @@ internal sealed class MachineLinkService
                     break;
                 if (!MachineDriver.AcceptsWhole(machine, row.Display, storage))
                 {
+                    refused ??= row.Display.DisplayName;
                     monitor.Log($"Machine Link: {machine.DisplayName} at {machine.Location?.NameOrUniqueName} ({machine.TileLocation.X}, {machine.TileLocation.Y}) won't take {row.Display.Name} "
                         + $"(holds {machine.heldObject.Value?.Name ?? "nothing"}, {machine.MinutesUntilReady} min left, ready {machine.readyForHarvest.Value}).", LogLevel.Debug);
                     continue;
@@ -206,6 +215,31 @@ internal sealed class MachineLinkService
         return false;
     }
 
+    /// <summary>Why an idle machine got nothing: none of its inputs is in storage (beyond keep-back), or the machine refused what is.</summary>
+    private string WhyWaiting(SObject machine, LinkSettings settings, NetworkStorage storage, string? refusedWhole)
+    {
+        if (refusedWhole != null)
+            return T("link.note.refused", new { machine = machine.DisplayName, item = refusedWhole });
+        foreach (var rule in settings.Inputs)
+        {
+            var key = storage.All().Where(a => a.Key.QualifiedId == rule.Item.QualifiedId && InputSelector.Usable(settings, storage, a.Key) > 0).Select(a => a.Key).FirstOrDefault();
+            if (key.QualifiedId != null)
+                return T("link.note.refused", new { machine = machine.DisplayName, item = StardewItemKeys.Create(key, 1).DisplayName });
+        }
+        string names = string.Join(", ", settings.Inputs.Select(r => StardewItemKeys.Create(new ItemKey(r.Item.QualifiedId), 1).DisplayName));
+        return T("link.note.noStock", new { items = names });
+    }
+
+    private string T(string key, object? tokens = null) => i18n?.Get(key, tokens).ToString() ?? key;
+
+    /// <summary>Writes what this run found for the Link screen (every player sees it), with the game time.</summary>
+    private static void Note(SObject link, string text)
+    {
+        string line = $"{Game1.getTimeOfDayString(Game1.timeOfDay)}: {text}";
+        if (link.modData.GetValueOrDefault(Ids.Data.LinkNote) != line)
+            link.modData[Ids.Data.LinkNote] = line;
+    }
+
     /// <summary>Feeds and empties one Link's group. Returns how many machines it looked at.</summary>
     private int RunLink(GameLocation location, SObject link, LinkSettings settings, NetworkStorage storage)
     {
@@ -213,6 +247,8 @@ internal sealed class MachineLinkService
         var group = MachineGroupFinder.Group(start, p => MachineDriver.MachineIdAt(location, p.X, p.Y));
 
         bool anyWorking = false, anyMissing = false;
+        int working = 0;
+        string? waiting = null;
         foreach (var pos in group)
         {
             if (!location.objects.TryGetValue(new Microsoft.Xna.Framework.Vector2(pos.X, pos.Y), out var machine))
@@ -254,19 +290,35 @@ internal sealed class MachineLinkService
 
             if (MachineDriver.IsIdle(machine))
             {
+                string? refused = null;
                 var key = InputSelector.Choose(settings, storage, k => MachineDriver.Accepts(machine, k, InputSelector.Usable(settings, storage, k), storage));
                 if (key is { } k && MachineDriver.Load(machine, k, InputSelector.Usable(settings, storage, k), storage))
+                {
                     anyWorking = true;
-                else if (key == null && LoadWhole(machine, settings, storage))
+                    working++;
+                }
+                else if (key == null && LoadWhole(machine, settings, storage, out refused))
+                {
                     anyWorking = true;
+                    working++;
+                }
                 else
+                {
                     anyMissing = true;
+                    waiting ??= WhyWaiting(machine, settings, storage, key == null ? refused : null);
+                }
             }
             else
             {
                 anyWorking = true;
+                working++;
             }
         }
+
+        string note = T("link.note.working", new { working, count = group.Count });
+        if (waiting != null)
+            note += " " + waiting;
+        Note(link, note);
 
         link.modData[Ids.Data.LinkState] = (anyWorking ? Working : anyMissing ? MissingInput : Idle).ToString();
         return group.Count;
