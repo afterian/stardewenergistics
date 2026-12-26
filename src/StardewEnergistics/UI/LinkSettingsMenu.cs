@@ -22,7 +22,11 @@ namespace StardewEnergistics.UI;
 /// </summary>
 internal sealed class LinkSettingsMenu : IClickableMenu
 {
-    private const int MaxInputs = 8;
+    private const int MostInputs = 8;
+    private const int NoteHeight = 36;
+
+    /// <summary>Input rows that fit on this screen (the Deck shows fewer than a PC), at most <see cref="MostInputs"/>.</summary>
+    private readonly int MaxInputs;
     private const int RowHeight = 56;
     private static readonly PerScreen<LinkSettings?> Clipboard = new();
 
@@ -61,7 +65,10 @@ internal sealed class LinkSettingsMenu : IClickableMenu
         schedule = settings.Schedule;
 
         width = 12 * 64 + borderWidth * 2;
-        height = 120 + MaxInputs * RowHeight + 80 + 3 * 64 + borderWidth * 2;
+        int fixedHeight = 120 + NoteHeight + 80 + 3 * 64 + borderWidth * 2;
+        MaxInputs = Math.Clamp((Game1.uiViewport.Height - 16 - fixedHeight) / RowHeight, 2, MostInputs);
+        MaxInputs = Math.Max(MaxInputs, Math.Min(MostInputs, inputs.Count));
+        height = Math.Min(fixedHeight + MaxInputs * RowHeight, Math.Max(fixedHeight + 2 * RowHeight, Game1.uiViewport.Height - 8));
         var pos = Utility.getTopLeftPositionForCenteringOnScreen(width, height);
         xPositionOnScreen = (int)pos.X;
         yPositionOnScreen = (int)pos.Y;
@@ -111,7 +118,7 @@ internal sealed class LinkSettingsMenu : IClickableMenu
             Add(new Rectangle(right - 96, rowY, 56, 44), big => Keep(index, big ? 10 : 1), "+");
         }
 
-        int bottom = Top + 96 + MaxInputs * RowHeight + 8;
+        int bottom = Top + 96 + MaxInputs * RowHeight + 8 + NoteHeight;
         int x = Left;
         if (!shipping)
         {
@@ -254,6 +261,15 @@ internal sealed class LinkSettingsMenu : IClickableMenu
         base.cleanupBeforeExit();
     }
 
+    /// <summary>One line of small text, shrunk to fit the menu's width.</summary>
+    private void DrawFitted(SpriteBatch b, string text, Vector2 at, Color color)
+    {
+        float room = width - borderWidth * 2 - 16;
+        var size = Game1.smallFont.MeasureString(text);
+        float scale = Math.Min(1f, room / Math.Max(1f, size.X));
+        b.DrawString(Game1.smallFont, text, at, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 1f);
+    }
+
     private static string Time(int t) => Game1.getTimeOfDayString(t >= 2400 ? t - 2400 : t);
 
     public override void draw(SpriteBatch b)
@@ -263,7 +279,9 @@ internal sealed class LinkSettingsMenu : IClickableMenu
         drawTextureBox(b, xPositionOnScreen, yPositionOnScreen, width, height, Color.White);
 
         Utility.drawTextWithShadow(b, title, Game1.dialogueFont, new Vector2(Left, Top), Game1.textColor);
-        b.DrawString(Game1.smallFont, inputs.Count == 0 ? i18n.Get("link.none") : i18n.Get(shipping ? "link.ship" : "link.inputs"), new Vector2(Left, Top + 60), inputs.Count == 0 ? Color.DarkRed : Game1.textColor);
+        DrawFitted(b, inputs.Count == 0 ? i18n.Get("link.none") : i18n.Get(shipping ? "link.ship" : "link.inputs"), new Vector2(Left, Top + 60), inputs.Count == 0 ? Color.DarkRed : Game1.textColor);
+        if (!shipping && target.TryGetValue(StardewEnergistics.Ids.Data.LinkNote, out string? note) && !string.IsNullOrEmpty(note))
+            DrawFitted(b, i18n.Get("link.lastRun", new { note }), new Vector2(Left, Top + 96 + MaxInputs * RowHeight + 4), note.Contains("Waiting") || note.Contains("No power") ? Color.DarkRed : Game1.textColor);
 
         int y = Top + 96;
         for (int i = 0; i < inputs.Count; i++)

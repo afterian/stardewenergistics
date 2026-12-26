@@ -366,6 +366,7 @@ internal sealed class BlockInteraction
                 target.Remove(Ids.Data.ShippingLink);
                 target.Remove(Ids.Data.LinkSettings);
                 target.Remove(Ids.Data.LinkState);
+                target.Remove(Ids.Data.LinkNote);
                 target.Remove(Ids.Data.LinkOwner);
                 Game1.createItemDebris(ItemRegistry.Create("(O)" + item), tile * 64 + new Vector2(32, 32), -1, location);
                 networks.Invalidate(location);
