@@ -167,6 +167,41 @@ internal sealed class MachineLinkService
         }
     }
 
+    /// <summary>
+    /// Feeds a machine a whole item from storage when no plain stack fits: flavoured Wine into a Cask, Jelly, Juice…
+    /// "Wine" on the list means every flavour; keep-back counts them all, lower qualities go first.
+    /// </summary>
+    private static bool LoadWhole(SObject machine, LinkSettings settings, NetworkStorage storage)
+    {
+        var whole = storage.Rows().Where(r => r.Key == null).ToList();
+        if (whole.Count == 0)
+            return false;
+        foreach (var rule in settings.Inputs)
+        {
+            string id = rule.Item.QualifiedId;
+            var rows = whole.Where(r => r.Display.QualifiedItemId == id && (rule.AnyQuality || r.Display.Quality == rule.Item.Quality))
+                .OrderBy(r => r.Display.Quality).ToList();
+            if (rows.Count == 0)
+                continue;
+            long plain = storage.All().Where(a => a.Key.QualifiedId == id).Sum(a => a.Count);
+            long usable = InputSelector.UsableWhole(settings, id, plain, rows.Sum(r => r.Count));
+            foreach (var row in rows)
+            {
+                if (usable <= 0)
+                    break;
+                if (!MachineDriver.AcceptsWhole(machine, row.Display, storage))
+                    continue;
+                int n = (int)System.Math.Min(System.Math.Min(row.Count, usable), 999);
+                Item? item = row.DiskId != null ? storage.TakeWhole(row.DiskId, row.Display, n)
+                    : row.Chest != null ? storage.TakeFromChest(row.Chest, row.Display, n)
+                    : null;
+                if (item != null && MachineDriver.LoadWhole(machine, item, storage))
+                    return true;
+            }
+        }
+        return false;
+    }
+
     /// <summary>Feeds and empties one Link's group. Returns how many machines it looked at.</summary>
     private int RunLink(GameLocation location, SObject link, LinkSettings settings, NetworkStorage storage)
     {
@@ -217,6 +252,8 @@ internal sealed class MachineLinkService
             {
                 var key = InputSelector.Choose(settings, storage, k => MachineDriver.Accepts(machine, k, InputSelector.Usable(settings, storage, k), storage));
                 if (key is { } k && MachineDriver.Load(machine, k, InputSelector.Usable(settings, storage, k), storage))
+                    anyWorking = true;
+                else if (key == null && LoadWhole(machine, settings, storage))
                     anyWorking = true;
                 else
                     anyMissing = true;

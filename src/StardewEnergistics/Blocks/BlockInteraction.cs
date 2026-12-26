@@ -583,6 +583,9 @@ internal sealed class BlockInteraction
         }
         RackSlots.ShowFrame(port, 1);
         Hud(T("port.linked", new { building = indoors.DisplayName }));
+        var here = networks.For(location);
+        if (here.NetworkAt(tile) is { } n && !power.IsPowered(here, n))
+            Hud(T("port.noPower"));
         Hud(T(port.modData.ContainsKey(Ids.Data.PortPrivate) ? "port.isPrivate" : "port.isShared"));
     }
 
@@ -607,7 +610,11 @@ internal sealed class BlockInteraction
         if (n == null)
             Hud(T("port.noWire"));
         else if (joined)
+        {
             Hud(T("port.linked", new { building = other.DisplayName }));
+            if (!power.IsPowered(here, n))
+                Hud(T("port.noPower"));
+        }
         else
             Hud(T(location is Cellar ? "port.cellarNeedsHouse" : "port.houseNeedsCellar"));
     }

@@ -93,3 +93,8 @@ Bug: some blocks answered from further away than the machines beside them. With 
 2. Click the cellar's Port: it says it joined the farmhouse. The cellar's Terminal shows your house storage, and machines linked in the cellar are fed from it.
 3. Pick up the house's Port: clicking the cellar's Port now says to put one in the house, and the cellar's Terminal has no power.
 4. As a farmhand with an upgraded cabin: the same works between your cabin and its cellar.
+
+## Cellar Machine Links (0.7.10, 2026-12-26)
+
+1. With the cellar joined to the house (one Port on each floor's wire), put a Machine Link on a Cask in the cellar and set it to Wine. Store some fruit Wine (say Blackberry Wine) in the house: within 10 game minutes the Cask takes one and starts aging it.
+2. Let the house Core run out of power (or take its batteries out) and click the cellar's Port: it says it joined the farmhouse, then that there's no power.
