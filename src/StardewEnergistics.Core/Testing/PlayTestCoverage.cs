@@ -111,6 +111,7 @@ public static class PlayTestCoverage
         F("mp.portSharing", "multiplayer: players' Ports on one cable join their networks; the wrench makes a Port private", "playthrough"),
         F("links.shippingBinHome", "a Shipping Link on the farm's main Shipping Bin ships from the owner's home network with no wire (a farmhand with no network at home: the farmhouse's)", "shipping-bin"),
         F("links.stuckMachine", "a linked machine stuck looking busy (claimed by an ended autocraft job, emptied by a farmhand's late collect while still counting down, cut off from the game clock) is put right and fed again", "stuck-furnace"),
+        F("progression.owedRecipes", "a recipe an update moved into a letter the player already read is taught the next morning", "quest"),
         F("progression.gates", "each tier letter waits for its last missing requirement", "playthrough"),
     };
 

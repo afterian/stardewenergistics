@@ -14,12 +14,14 @@ namespace StardewEnergistics.Progression;
 /// <summary>Each morning: records tiers built, checks tier gates, and has Maru mail new blueprints.</summary>
 internal sealed class ProgressionService
 {
+    private readonly ITranslationHelper i18n;
     private readonly IMonitor monitor;
     private readonly NetworkManager networks;
     private readonly PowerService power;
 
-    public ProgressionService(IMonitor monitor, NetworkManager networks, PowerService power)
+    public ProgressionService(ITranslationHelper i18n, IMonitor monitor, NetworkManager networks, PowerService power)
     {
+        this.i18n = i18n;
         this.monitor = monitor;
         this.networks = networks;
         this.power = power;
@@ -93,7 +95,25 @@ internal sealed class ProgressionService
     {
         if (Context.IsMainPlayer)
             RecordBuiltTiers();
+        TeachOwedRecipes(Game1.player);
         SendLetters(Game1.player);
+    }
+
+    /// <summary>
+    /// Teaches this player any recipe in a letter they've already read that they don't know: an update can move a recipe
+    /// to an earlier letter. Each player (host, farmhand, split-screen) runs this for themselves, like the letters.
+    /// </summary>
+    public void TeachOwedRecipes(Farmer player)
+    {
+        var read = ContentInjector.TiersWithMail.Where(t => player.mailReceived.Contains(ContentInjector.MailId(t)));
+        var owed = LetterRecipes.Owed(read, ContentInjector.RecipesFor, player.craftingRecipes.ContainsKey);
+        if (owed.Count == 0)
+            return;
+        foreach (string id in owed)
+            player.craftingRecipes.Add(id, 0);
+        string names = string.Join(", ", owed.Select(id => new CraftingRecipe(id, isCookingRecipe: false).DisplayName));
+        monitor.Log($"{player.Name} learned recipes missing from letters already read: {names}.", LogLevel.Info);
+        Game1.addHUDMessage(new HUDMessage(i18n.Get("hud.recipesLearned", new { recipes = names }), HUDMessage.newQuest_type));
     }
 
     /// <summary>The host records tiers built before the night too, so farmhands see them when their morning starts.</summary>
