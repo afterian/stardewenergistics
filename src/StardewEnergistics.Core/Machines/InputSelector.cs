@@ -53,4 +53,14 @@ public static class InputSelector
         }
         return usable;
     }
+
+    /// <summary>
+    /// How many whole items (flavoured Wine, Jelly…, every flavour) of a listed item may be used: everything of that
+    /// item in storage, plain and whole, minus its keep-back, but never more than the whole ones.
+    /// </summary>
+    public static long UsableWhole(LinkSettings s, string qualifiedId, long plainCount, long wholeCount)
+    {
+        long keep = s.KeepBack.Where(k => k.Item.QualifiedId == qualifiedId).Sum(k => k.Amount);
+        return Math.Clamp(plainCount + wholeCount - keep, 0, wholeCount);
+    }
 }

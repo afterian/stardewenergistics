@@ -55,6 +55,24 @@ internal static class MachineDriver
         return loaded;
     }
 
+    /// <summary>Whether the machine would take one of this whole item (flavoured Wine, Jelly…) now (probe; nothing is used).</summary>
+    public static bool AcceptsWhole(SObject machine, Item item, NetworkStorage storage)
+    {
+        var extras = ExtrasInventory(machine, new ItemKey(item.QualifiedItemId), storage, take: false);
+        return WithAutoLoad(extras, () => machine.performObjectDropInAction(item.getOne(), true, Game1.MasterPlayer));
+    }
+
+    /// <summary>Loads a whole item already taken out of storage; whatever isn't used goes back. True if the machine started.</summary>
+    public static bool LoadWhole(SObject machine, Item item, NetworkStorage storage)
+    {
+        var offered = ExtrasInventory(machine, new ItemKey(item.QualifiedItemId), storage, take: true);
+        offered.Add(item);
+        bool loaded = WithAutoLoad(offered, () => machine.performObjectDropInAction(item, false, Game1.MasterPlayer));
+        foreach (var unused in offered.Where(i => i != null && i.Stack > 0).ToList())
+            storage.Put(unused!);
+        return loaded;
+    }
+
     /// <summary>
     /// A state the game never leaves on its own, so the machine would sit forever looking busy:
     /// <list type="bullet">

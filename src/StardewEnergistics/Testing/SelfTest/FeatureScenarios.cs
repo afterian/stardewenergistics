@@ -465,7 +465,8 @@ internal static class FeatureScenarios
 
     /// <summary>
     /// A Network Port in the cellar and one in the farmhouse, each on its own wire, join the cellar to the house: a
-    /// Terminal in the cellar with no Core of its own sees the house's storage and runs on its power. Clicking a Port
+    /// Terminal in the cellar with no Core of its own sees the house's storage and runs on its power, and a Machine Link
+    /// on a Cask there ages flavoured Wine from it. With no power the Port says so. Clicking a Port
     /// says what it joined; with the house's Port gone the cellar is on its own again and its Port says what's missing.
     /// </summary>
     public static IEnumerable<object?> CellarPort(SelfTestContext c)
@@ -515,13 +516,13 @@ internal static class FeatureScenarios
             c.Action(housePort);
             c.Check("with no Port in the cellar, the house's Port says to put one there", c.Showed(c.T("port.houseNeedsCellar")), c.Messages());
 
-            // Downstairs: a Port and a Terminal on wire, no Core.
-            var down = c.FindFreeRow(cellar!, 3);
+            // Downstairs: a Port, a Terminal and a Cask on wire, no Core.
+            var down = c.FindFreeRow(cellar!, 5);
             c.Require("free floor in the cellar", down != null);
             foreach (object? s in c.Visit(cellar!, down!.Value, down.Value + new Microsoft.Xna.Framework.Vector2(1, 1))) yield return s;
-            c.LayWire(c.Row(0, 0, 2));
-            wired.AddRange(c.Row(0, 0, 2).Select(t => ((GameLocation)cellar!, t)));
-            foreach (var (id, x) in new[] { (Ids.NetworkPort, 0), (Ids.NetworkTerminal, 2) })
+            c.LayWire(c.Row(0, 0, 4));
+            wired.AddRange(c.Row(0, 0, 4).Select(t => ((GameLocation)cellar!, t)));
+            foreach (var (id, x) in new[] { (Ids.NetworkPort, 0), (Ids.NetworkTerminal, 2), ("163", 4) })
             {
                 c.Require($"{id} placed in the cellar", c.Place(BC(id), c.T(x, 0)) != null);
                 placed.Add((cellar!, c.T(x, 0)));
@@ -542,6 +543,37 @@ internal static class FeatureScenarios
             c.Hold(Parsnip);
             c.Action(c.T(0, 0));
             c.Check("clicking the cellar's Port says it joined the farmhouse", c.Showed(Linked(house)), c.Messages());
+            c.Check("and says nothing about power while it has some", !c.Showed(c.T("port.noPower")), c.Messages());
+
+            // A Machine Link on the Cask, set to Wine: it ages flavoured Wine from the house's storage.
+            var cask = cellar!.objects[c.T(4, 0)] as StardewValley.Objects.Cask;
+            c.Require("the Cask is a Cask", cask != null);
+            var wine = ItemRegistry.GetObjectTypeDefinition().CreateFlavoredWine(ItemRegistry.Create<SObject>("(O)410"));
+            wine.Stack = 3;
+            c.Check("3 Blackberry Wine stored upstairs", c.StorageAt(c.T(2, 0))!.Put(wine) == null);
+            c.StandBeside(c.T(4, 0));
+            c.Hold(O(Ids.MachineLink));
+            c.Check("Machine Link on the Cask", c.Action(c.T(4, 0)) && cask!.modData.ContainsKey(Ids.Data.MachineLink), c.Messages());
+            MachineLinkService.SetSettings(cask!.modData, new LinkSettings(
+                new[] { new InputRule(new ItemKey("(O)348", 0)) }, new[] { new KeepBackRule(new ItemKey("(O)348", 0), 1) }, OutputMode.ToStorage, Schedule.AlwaysOn, true));
+            c.S.Networks.Invalidate(cellar);
+            c.S.Links.OnTimeChanged();
+            yield return null;
+            c.Check("the cellar's Link put flavoured Wine in the Cask", cask.heldObject.Value?.QualifiedItemId == "(O)348" && cask.heldObject.Value.Name.Contains("Blackberry"),
+                cask.heldObject.Value?.Name ?? "empty");
+            int WineLeft() => c.StorageAt(c.T(2, 0))!.Rows().Where(r => r.Display.QualifiedItemId == "(O)348").Sum(r => (int)r.Count);
+            c.CheckEqual("2 Wine left upstairs", 2, WineLeft());
+
+            // No power upstairs: the cellar's Port says so.
+            var core = house.objects[up.Value];
+            core.modData[Ids.Data.Powered] = "0";
+            c.S.Networks.Clear();
+            Game1.hudMessages.Clear();
+            c.StandBeside(c.T(0, 0));
+            c.Hold(Parsnip);
+            c.Action(c.T(0, 0));
+            c.Check("with no power, the cellar's Port says it's joined but has no power", c.Showed(Linked(house)) && c.Showed(c.T("port.noPower")), c.Messages());
+            core.modData[Ids.Data.Powered] = "1";
 
             // Without the house's Port the cellar is on its own.
             house.objects.Remove(housePort);

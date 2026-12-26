@@ -209,6 +209,7 @@
   "port.madeShared": "Port is now shared: it joins other players' networks on the same cable.",
   "port.notYours": "This Port belongs to {{owner}}'s building. Only they (or the host) can change it.",
   "port.outdoorsOnly": "Network Ports go outside beside a building, or in a cellar and the house above it.",
+  "port.noPower": "But there's no power: nothing on this network runs (Machine Links included) until the Core's Power Rack or Coal Generator has charge.",
   "port.noWire": "Put the Network Port on wire (or right beside it) so it joins this network.",
   "port.cellarNeedsHouse": "Put another Network Port on wire in the house upstairs, and this cellar joins its network.",
   "port.houseNeedsCellar": "Put another Network Port on wire in the cellar, and the cellar joins this house's network.",
